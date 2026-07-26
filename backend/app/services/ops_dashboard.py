@@ -1,10 +1,9 @@
-"""运营总览：实时状态、活跃趋势采样、漏斗与场景运行情况。"""
+"""运营总览：真在线、后端采样趋势、运维告警与场景健康。"""
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
-from datetime import UTC, datetime, timedelta
-from threading import Lock
+from collections import defaultdict
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, or_
@@ -13,20 +12,23 @@ from sqlalchemy.orm import Session
 from app.core.roles import ROLE_PARTICIPANT, ROLE_SUB
 from app.data.stag_hunt_seed import STAG_HUNT_CODE
 from app.models.game import Experiment, ExperimentScene, GameComprehension, GameSession
-from app.models.match import PvpDecisionTelemetry, PvpMatch, PvpRound
-from app.models.survey import SurveyQualityTelemetry, SurveyResponse
+from app.models.match import PvpMatch, PvpRound
+from app.models.survey import SurveyResponse
 from app.models.user import User
 from app.services.experiment_progress import personality_feedback_unlocked
+from app.services.ops_sampler import (
+    TIMEOUT_ALERT_RATE,
+    TIMEOUT_CRITICAL_RATE,
+    WAIT_ALERT_MINUTES,
+    delta_vs_hour_ago,
+    evaluate_alerts,
+    get_trend_points,
+    sync_alert_store,
+)
+from app.services.presence import count_online, online_user_ids
 from app.services.rbac_scope import participant_query_for_staff
 
-ONLINE_WINDOW = timedelta(minutes=5)
-WAIT_ALERT_MINUTES = 3
-TIMEOUT_ALERT_RATE = 8.0  # percent
-TREND_RETENTION = timedelta(minutes=60)
-SAMPLE_MIN_GAP = timedelta(seconds=10)
-
-_lock = Lock()
-_trend: deque[dict[str, Any]] = deque(maxlen=400)
+WAIT_WARN_SECONDS = WAIT_ALERT_MINUTES * 60
 
 
 def _now() -> datetime:
@@ -50,7 +52,6 @@ def _participant_base(db: Session, staff: User):
 
 
 def _scope_user_ids(db: Session, staff: User) -> set[int] | None:
-    """None = 不限制（总管）；否则为子管可见参与者。"""
     if staff.role == ROLE_SUB:
         return {u.id for u in _participant_base(db, staff).all()}
     return None
@@ -62,110 +63,6 @@ def _filter_ids(q, column, ids: set[int] | None):
             return q.filter(False)
         return q.filter(column.in_(ids))
     return q
-
-
-def _online_user_ids(db: Session, ids: set[int] | None, now: datetime) -> set[int]:
-    cutoff = _naive(now - ONLINE_WINDOW)
-    online: set[int] = set()
-
-    matches = db.query(PvpMatch).filter(PvpMatch.status.in_(("waiting", "playing"))).all()
-    for m in matches:
-        online.add(m.user_a_id)
-        if m.user_b_id:
-            online.add(m.user_b_id)
-
-    sessions = db.query(GameSession.user_id).filter(GameSession.status == "playing").all()
-    online.update(uid for (uid,) in sessions)
-
-    surveys = (
-        db.query(SurveyResponse.user_id)
-        .filter(
-            SurveyResponse.status == "in_progress",
-            SurveyResponse.started_at.isnot(None),
-            SurveyResponse.started_at >= cutoff,
-        )
-        .all()
-    )
-    online.update(uid for (uid,) in surveys)
-
-    decisions = (
-        db.query(PvpDecisionTelemetry.user_id)
-        .filter(PvpDecisionTelemetry.submitted_at >= cutoff)
-        .all()
-    )
-    online.update(uid for (uid,) in decisions)
-
-    if online:
-        q = db.query(User.id).filter(
-            User.id.in_(online),
-            User.role == ROLE_PARTICIPANT,
-            User.is_debug.is_(False),
-        )
-        online = {uid for (uid,) in q.all()}
-    if ids is not None:
-        online &= ids
-    return online
-
-
-def _record_trend(online: int, playing: int, queue: int) -> None:
-    now = _now()
-    with _lock:
-        if _trend:
-            last = _trend[-1]
-            last_ts = datetime.fromisoformat(last["ts"])
-            if last_ts.tzinfo is None:
-                last_ts = last_ts.replace(tzinfo=UTC)
-            if now - last_ts < SAMPLE_MIN_GAP:
-                last["online"] = online
-                last["playing"] = playing
-                last["queue"] = queue
-                last["ts"] = now.isoformat()
-                return
-        _trend.append(
-            {
-                "ts": now.isoformat(),
-                "online": online,
-                "playing": playing,
-                "queue": queue,
-            }
-        )
-        cutoff = now - TREND_RETENTION
-        while _trend:
-            ts = datetime.fromisoformat(_trend[0]["ts"])
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
-            if ts < cutoff:
-                _trend.popleft()
-            else:
-                break
-
-
-def _trend_points() -> list[dict[str, Any]]:
-    with _lock:
-        return list(_trend)
-
-
-def _delta_vs_hour_ago(key: str, current: int) -> int | None:
-    points = _trend_points()
-    if not points:
-        return None
-    now = _now()
-    target = now - timedelta(hours=1)
-    best = None
-    best_diff = None
-    for p in points:
-        ts = datetime.fromisoformat(p["ts"])
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=UTC)
-        diff = abs((ts - target).total_seconds())
-        if best_diff is None or diff < best_diff:
-            best_diff = diff
-            best = p
-    if best is None or best_diff is None or best_diff > 20 * 60:
-        if len(points) < 2:
-            return None
-        best = points[0]
-    return current - int(best.get(key, 0))
 
 
 def _today_new_users(db: Session, ids: set[int] | None, day_start: datetime) -> int:
@@ -308,15 +205,44 @@ def _funnel(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
         ("完成匹配", matched),
         ("完成全部场景", all_done),
     ]
-    return [
+    result = [
         {
             "key": key,
             "label": key,
             "count": count,
             "rate": round(count / registered * 100, 1) if registered else 0.0,
+            "drop_from_prev": None,
+            "highlight_drop": False,
         }
         for key, count in steps
     ]
+    max_drop = -1
+    max_drop_i = -1
+    for i in range(1, len(result)):
+        drop = result[i - 1]["count"] - result[i]["count"]
+        result[i]["drop_from_prev"] = drop
+        if drop > max_drop:
+            max_drop = drop
+            max_drop_i = i
+    if max_drop_i > 0 and max_drop > 0:
+        result[max_drop_i]["highlight_drop"] = True
+    return result
+
+
+def _scene_health(row: dict[str, Any]) -> tuple[str, str]:
+    if row.get("required") and not row.get("open"):
+        return "bad", "必做场景未开放"
+    tr = row.get("timeout_rate")
+    if tr is not None and tr >= TIMEOUT_CRITICAL_RATE:
+        return "bad", f"超时率过高（{tr}%）"
+    if tr is not None and tr >= TIMEOUT_ALERT_RATE:
+        return "warn", f"超时率偏高（{tr}%）"
+    wait = row.get("avg_wait_seconds")
+    if wait is not None and wait >= WAIT_WARN_SECONDS:
+        return "warn", f"当前排队偏久（约 {int(wait)} 秒）"
+    if not row.get("open"):
+        return "warn", "场景未开放"
+    return "good", "运行正常"
 
 
 def _scene_stats(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
@@ -330,6 +256,7 @@ def _scene_stats(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
         .all()
     )
     rows = []
+    now = _now()
     for scene in scenes:
         q_part = (
             db.query(func.count(func.distinct(GameSession.user_id)))
@@ -370,7 +297,6 @@ def _scene_stats(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
             .all()
         ]
         timeout_rate = None
-        avg_wait_sec = None
         if match_ids:
             total_rounds = (
                 db.query(func.count(PvpRound.id))
@@ -403,89 +329,50 @@ def _scene_stats(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
                 created = m.created_at
                 if created.tzinfo is None:
                     created = created.replace(tzinfo=UTC)
-                waiting_ages.append((_now() - created).total_seconds())
-        if waiting_ages:
-            avg_wait_sec = round(sum(waiting_ages) / len(waiting_ages), 1)
+                waiting_ages.append((now - created).total_seconds())
+        avg_wait_sec = round(sum(waiting_ages) / len(waiting_ages), 1) if waiting_ages else None
 
-        rows.append(
-            {
-                "scene_id": scene.id,
-                "scene_key": scene.scene_key,
-                "title": scene.title,
-                "no": scene.no,
-                "open": bool(scene.enabled),
-                "required": bool(scene.required),
-                "participants": participants,
-                "completion_rate": completion,
-                "avg_wait_seconds": avg_wait_sec,
-                "timeout_rate": timeout_rate,
-            }
-        )
+        row = {
+            "scene_id": scene.id,
+            "scene_key": scene.scene_key,
+            "title": scene.title,
+            "no": scene.no,
+            "open": bool(scene.enabled),
+            "required": bool(scene.required),
+            "participants": participants,
+            "completion_rate": completion,
+            "avg_wait_seconds": avg_wait_sec,
+            "timeout_rate": timeout_rate,
+        }
+        health, reason = _scene_health(row)
+        row["health"] = health
+        row["health_reason"] = reason
+        rows.append(row)
     return rows
 
 
-def _alerts(
-    db: Session,
-    ids: set[int] | None,
-    scenes: list[dict[str, Any]],
-) -> list[str]:
-    alerts: list[str] = []
-    now = _now()
-    waiting = db.query(PvpMatch).filter(PvpMatch.status == "waiting").all()
-    stuck = 0
-    for m in waiting:
-        if ids is not None and m.user_a_id not in ids:
-            continue
-        if m.created_at:
-            created = m.created_at
-            if created.tzinfo is None:
-                created = created.replace(tzinfo=UTC)
-            if (now - created).total_seconds() >= WAIT_ALERT_MINUTES * 60:
-                stuck += 1
-    if stuck:
-        alerts.append(f"{stuck} 名参与者等待匹配超过 {WAIT_ALERT_MINUTES} 分钟")
-
-    for sc in scenes:
-        tr = sc.get("timeout_rate")
-        if tr is not None and tr >= TIMEOUT_ALERT_RATE:
-            alerts.append(f"「{sc['title']}」超时率偏高（{tr}%）")
-
-    q_review = (
-        db.query(func.count(SurveyQualityTelemetry.id))
-        .join(User, User.id == SurveyQualityTelemetry.user_id)
-        .filter(
-            SurveyQualityTelemetry.admin_review_status == "pending",
-            User.role == ROLE_PARTICIPANT,
-            User.is_debug.is_(False),
-        )
-    )
-    if ids is not None:
-        q_review = (
-            q_review.filter(SurveyQualityTelemetry.user_id.in_(ids))
-            if ids
-            else q_review.filter(False)
-        )
-    pending = int(q_review.scalar() or 0)
-    if pending:
-        alerts.append(f"{pending} 份问卷等待人工复核")
-
-    experiment = db.query(Experiment).filter(Experiment.code == STAG_HUNT_CODE).first()
-    if experiment:
-        closed = (
-            db.query(ExperimentScene)
-            .filter(
-                ExperimentScene.experiment_id == experiment.id,
-                ExperimentScene.required.is_(True),
-                ExperimentScene.enabled.is_(False),
-            )
-            .all()
-        )
-        for sc in closed:
-            alerts.append(f"必做场景「{sc.title}」当前未开放")
-
-    if not alerts:
-        alerts.append("当前运行平稳，暂无需要处理的提醒")
-    return alerts
+def _status_block(alerts: list[dict[str, Any]], kpi: dict[str, Any]) -> dict[str, Any]:
+    if any(a.get("severity") == "critical" for a in alerts):
+        level = "critical"
+        label = "异常"
+        headline = next(a["title"] for a in alerts if a.get("severity") == "critical")
+    elif alerts:
+        level = "attention"
+        label = "需关注"
+        headline = alerts[0]["title"]
+    else:
+        level = "ok"
+        label = "运行正常"
+        headline = "当前无运维告警"
+    return {
+        "level": level,
+        "label": label,
+        "headline": headline,
+        "summary": "运行正常" if level == "ok" else f"{len(alerts)} 条告警待处理",
+        "online": kpi["online"],
+        "queue": kpi["queue"],
+        "playing_people": kpi["playing_people"],
+    }
 
 
 def build_ops_dashboard(db: Session, staff: User) -> dict[str, Any]:
@@ -493,8 +380,9 @@ def build_ops_dashboard(db: Session, staff: User) -> dict[str, Any]:
     ids = _scope_user_ids(db, staff)
     day_start = _day_start(now)
 
-    online_ids = _online_user_ids(db, ids, now)
-    online = len(online_ids)
+    online = count_online(db, ids)
+    # 确保 presence 查询已执行（副作用无）
+    _ = online_user_ids(db, ids)
 
     if ids is not None:
         if not ids:
@@ -527,7 +415,9 @@ def build_ops_dashboard(db: Session, staff: User) -> dict[str, Any]:
                     people.add(m.user_b_id)
             playing_people = len(people & ids)
     else:
-        queue = int(db.query(func.count(PvpMatch.id)).filter(PvpMatch.status == "waiting").scalar() or 0)
+        queue = int(
+            db.query(func.count(PvpMatch.id)).filter(PvpMatch.status == "waiting").scalar() or 0
+        )
         playing_matches = db.query(PvpMatch).filter(PvpMatch.status == "playing").all()
         playing = len(playing_matches)
         people = set()
@@ -540,33 +430,59 @@ def build_ops_dashboard(db: Session, staff: User) -> dict[str, Any]:
     today_new = _today_new_users(db, ids, day_start)
     today_done = _today_completed(db, ids, day_start)
 
-    _record_trend(online, playing, queue)
-    trend = _trend_points()
+    trend = get_trend_points(ids)
+    online_delta = delta_vs_hour_ago("online", online, ids)
+    playing_delta = delta_vs_hour_ago("playing", playing, ids)
+    queue_delta = delta_vs_hour_ago("queue", queue, ids)
 
-    online_delta = _delta_vs_hour_ago("online", online)
-    playing_delta = _delta_vs_hour_ago("playing", playing)
-    queue_delta = _delta_vs_hour_ago("queue", queue)
+    raw_alerts = evaluate_alerts(db, ids)
+    if ids is None:
+        events = sync_alert_store(raw_alerts)
+    else:
+        stamp = now.isoformat()
+        events = [
+            {
+                **a,
+                "id": f"{a['key']}-{stamp}",
+                "first_seen_at": stamp,
+                "last_seen_at": stamp,
+            }
+            for a in raw_alerts
+        ]
+        # 子管无实验配置权限：跳转到参与者页
+        for e in events:
+            if e.get("action_view") == "experiments":
+                e["action_view"] = "users"
+                e["action_label"] = "查看我的参与者"
+
+    kpi = {
+        "online": online,
+        "online_delta": online_delta,
+        "queue": queue,
+        "queue_delta": queue_delta,
+        "playing_matches": playing,
+        "playing_people": playing_people,
+        "playing_delta": playing_delta,
+        "today_new": today_new,
+        "today_completed": today_done,
+    }
 
     funnel = _funnel(db, ids)
     scenes = _scene_stats(db, ids)
-    alerts = _alerts(db, ids, scenes)
+    status = _status_block(events, kpi)
+
+    sampled_at = trend[-1]["ts"] if trend else now.isoformat()
 
     return {
         "scope": "team" if ids is not None else "platform",
         "updated_at": now.isoformat(),
-        "kpi": {
-            "online": online,
-            "online_delta": online_delta,
-            "queue": queue,
-            "queue_delta": queue_delta,
-            "playing_matches": playing,
-            "playing_people": playing_people,
-            "playing_delta": playing_delta,
-            "today_new": today_new,
-            "today_completed": today_done,
-        },
+        "sampled_at": sampled_at,
+        "status": status,
+        "kpi": kpi,
         "trend": trend,
         "funnel": funnel,
         "scenes": scenes,
-        "alerts": alerts,
+        "events": events,
+        # 兼容旧字段：仅异常标题；平稳时一句概括
+        "alerts": [e["title"] for e in events] if events else ["运行正常"],
     }

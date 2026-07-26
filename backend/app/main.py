@@ -6,6 +6,7 @@ from app.api.auth import router as auth_router
 from app.api.demo import router as demo_router
 from app.api.games import router as games_router
 from app.api.leaderboard import router as leaderboard_router
+from app.api.presence import router as presence_router
 from app.api.survey import router as survey_router
 from app.core.database import Base, SessionLocal, engine
 from app.models import User  # noqa: F401
@@ -13,6 +14,7 @@ from app.models import admin_extra as _admin_extra_models  # noqa: F401
 from app.models import cms as _cms_models  # noqa: F401
 from app.models import game as _game_models  # noqa: F401
 from app.models import match as _match_models  # noqa: F401
+from app.models import presence as _presence_models  # noqa: F401
 from app.models import survey as _survey_models  # noqa: F401
 from app.api.pvp import router as pvp_router
 from app.api.site import router as site_router
@@ -59,6 +61,10 @@ def on_startup():
     finally:
         db.close()
 
+    from app.services.ops_sampler import start_ops_sampler
+
+    start_ops_sampler()
+
 
 app.include_router(auth_router)
 app.include_router(survey_router)
@@ -68,6 +74,7 @@ app.include_router(leaderboard_router)
 app.include_router(site_router)
 app.include_router(admin_router)
 app.include_router(demo_router)
+app.include_router(presence_router)
 
 
 @app.get("/health")

@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
-import { getOpsOverview, type OpsOverview, type OpsTrendPoint } from "../api/admin";
+import {
+  getOpsOverview,
+  type OpsAlertEvent,
+  type OpsOverview,
+  type OpsTrendPoint,
+} from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
+import type { View } from "../components/AppShell";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { isSuperAdmin } from "../lib/roles";
 
 const POLL_MS = 12_000;
 
@@ -55,13 +63,7 @@ function ActivityChart({ points }: { points: OpsTrendPoint[] }) {
     <svg className="ops-chart-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="近60分钟活跃趋势">
       {yTicks.map((t) => (
         <g key={t}>
-          <line
-            x1={pad.l}
-            x2={w - pad.r}
-            y1={yAt(t)}
-            y2={yAt(t)}
-            className="ops-chart-grid"
-          />
+          <line x1={pad.l} x2={w - pad.r} y1={yAt(t)} y2={yAt(t)} className="ops-chart-grid" />
           <text x={pad.l - 8} y={yAt(t) + 4} className="ops-chart-axis" textAnchor="end">
             {t}
           </text>
@@ -71,8 +73,18 @@ function ActivityChart({ points }: { points: OpsTrendPoint[] }) {
       <path d={pathFor("playing")} className="ops-chart-line playing" fill="none" />
       {series.length > 0 && (
         <>
-          <circle cx={xAt(series.length - 1)} cy={yAt(series[series.length - 1].online)} r="3.5" className="ops-chart-dot online" />
-          <circle cx={xAt(series.length - 1)} cy={yAt(series[series.length - 1].playing)} r="3.5" className="ops-chart-dot playing" />
+          <circle
+            cx={xAt(series.length - 1)}
+            cy={yAt(series[series.length - 1].online)}
+            r="3.5"
+            className="ops-chart-dot online"
+          />
+          <circle
+            cx={xAt(series.length - 1)}
+            cy={yAt(series[series.length - 1].playing)}
+            r="3.5"
+            className="ops-chart-dot playing"
+          />
         </>
       )}
       <text x={pad.l} y={h - 6} className="ops-chart-axis">
@@ -85,8 +97,41 @@ function ActivityChart({ points }: { points: OpsTrendPoint[] }) {
   );
 }
 
-export function AdminOpsPage() {
+function EventCard({
+  event,
+  onAction,
+}: {
+  event: OpsAlertEvent;
+  onAction: (view: View) => void;
+}) {
+  const view = event.action_view as View;
+  return (
+    <li className={`ops-event ops-event-${event.severity}`}>
+      <div className="ops-event-mark" aria-hidden>
+        !
+      </div>
+      <div className="ops-event-body">
+        <div className="ops-event-top">
+          <strong>{event.title}</strong>
+          <time>{formatTime(event.first_seen_at)}</time>
+        </div>
+        <p>{event.detail}</p>
+        <button type="button" className="ops-event-action" onClick={() => onAction(view)}>
+          {event.action_label} →
+        </button>
+      </div>
+    </li>
+  );
+}
+
+type Props = {
+  onNavigate?: (view: View) => void;
+};
+
+export function AdminOpsPage({ onNavigate }: Props) {
+  const { user } = useAuth();
   const { toast } = useToast();
+  const superAdmin = isSuperAdmin(user?.role);
   const [data, setData] = useState<OpsOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -120,31 +165,58 @@ export function AdminOpsPage() {
     );
   }
 
-  const { kpi, trend, funnel, scenes, alerts, updated_at, scope } = data;
+  const { status, kpi, trend, funnel, scenes, events, updated_at, sampled_at, scope } = data;
   const maxFunnel = Math.max(1, ...funnel.map((f) => f.count));
 
-  const cards: { label: string; value: string; hint: string }[] = [
-    { label: "当前在线", value: String(kpi.online), hint: formatDelta(kpi.online_delta) },
-    { label: "当前排队", value: String(kpi.queue), hint: formatDelta(kpi.queue_delta) },
-    {
-      label: "正在对局",
-      value: String(kpi.playing_people),
-      hint: `${kpi.playing_matches} 场进行中 · ${formatDelta(kpi.playing_delta, "场")}`,
-    },
-    { label: "今日新增", value: String(kpi.today_new), hint: "今日新注册参与者" },
-    { label: "今日完成人数", value: String(kpi.today_completed), hint: "今日完成全部必做场景" },
-  ];
+  function go(view: View) {
+    onNavigate?.(view);
+  }
 
   return (
     <div className="page ops-page">
+      <section className={`ops-status card ops-status-${status.level}`}>
+        <div className="ops-status-main">
+          <span className="ops-status-badge">
+            {status.level === "ok" ? "●" : "!"} {status.label}
+          </span>
+          <h2>{status.headline}</h2>
+          <p>{status.summary}</p>
+        </div>
+        <div className="ops-status-live">
+          <div>
+            <span>真在线</span>
+            <b>{status.online}</b>
+          </div>
+          <div>
+            <span>排队</span>
+            <b>{status.queue}</b>
+          </div>
+          <div>
+            <span>对局中</span>
+            <b>{status.playing_people}</b>
+          </div>
+        </div>
+      </section>
+
       <div className="ops-meta">
         <span>{scope === "team" ? "团队范围" : "全平台"}</span>
-        <span>最后更新于 {formatTime(updated_at)}</span>
-        <span>约每 12 秒自动刷新</span>
+        <span>页面刷新 {formatTime(updated_at)}</span>
+        <span>曲线采样 {formatTime(sampled_at)}</span>
+        <span>后端约每 15 秒采集 · 本页约 12 秒刷新</span>
       </div>
 
       <div className="statgrid ops-kpi">
-        {cards.map((c) => (
+        {[
+          { label: "当前在线", value: String(kpi.online), hint: formatDelta(kpi.online_delta) },
+          { label: "当前排队", value: String(kpi.queue), hint: formatDelta(kpi.queue_delta) },
+          {
+            label: "正在对局",
+            value: String(kpi.playing_people),
+            hint: `${kpi.playing_matches} 场 · ${formatDelta(kpi.playing_delta, "场")}`,
+          },
+          { label: "今日新增", value: String(kpi.today_new), hint: "今日新注册" },
+          { label: "今日完成", value: String(kpi.today_completed), hint: "完成全部必做场景" },
+        ].map((c) => (
           <div className="stat card" key={c.label}>
             <span>{c.label}</span>
             <b>{c.value}</b>
@@ -156,51 +228,53 @@ export function AdminOpsPage() {
       <div className="ops-row-2">
         <section className="card ops-panel">
           <div className="ops-panel-head">
-            <h3>近60分钟平台活跃趋势</h3>
+            <h3>近60分钟活跃趋势</h3>
             <div className="ops-legend">
-              <i className="online" /> 在线参与者
-              <i className="playing" /> 正在进行的对局
+              <i className="online" /> 在线（心跳）
+              <i className="playing" /> 进行中对局
             </div>
           </div>
           <ActivityChart points={trend} />
-          {trend.length < 2 ? (
-            <p className="ops-hint">保持本页打开后将持续采样；约一小时后可看到完整趋势。</p>
+          {trend.length < 3 ? (
+            <p className="ops-hint">后端正在持续采样，无需开着本页；约数分钟后曲线更完整。</p>
           ) : null}
         </section>
 
-        <section className="card ops-panel">
+        <section className="card ops-panel ops-events-panel">
           <div className="ops-panel-head">
-            <h3>实验漏斗</h3>
+            <h3>运维告警</h3>
           </div>
-          <ul className="ops-funnel">
-            {funnel.map((step) => (
-              <li key={step.key}>
-                <div className="ops-funnel-label">
-                  <span>{step.label}</span>
-                  <b>
-                    {step.count}
-                    <small>{step.rate}%</small>
-                  </b>
-                </div>
-                <div className="ops-funnel-bar">
-                  <i style={{ width: `${(step.count / maxFunnel) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          {events.length === 0 ? (
+            <div className="ops-events-ok">
+              <strong>运行正常</strong>
+              <p>当前没有需要处理的运维告警。</p>
+            </div>
+          ) : (
+            <ul className="ops-events">
+              {events.map((e) => (
+                <EventCard key={e.id} event={e} onAction={go} />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
       <div className="ops-row-2 ops-row-bottom">
         <section className="card ops-panel">
           <div className="ops-panel-head">
-            <h3>实验运行情况</h3>
+            <h3>场景运行健康</h3>
+            {superAdmin && scenes.some((s) => s.health !== "good") ? (
+              <button type="button" className="ops-link-btn" onClick={() => go("experiments")}>
+                去调整场景 →
+              </button>
+            ) : null}
           </div>
           <div className="ops-scene-table">
-            <div className="ops-scene-head">
+            <div className="ops-scene-head ops-scene-head-health">
               <span>场景</span>
-              <span>开放状态</span>
-              <span>参与人数</span>
+              <span>健康</span>
+              <span>开放</span>
+              <span>参与</span>
               <span>完成率</span>
               <span>平均等待</span>
               <span>超时率</span>
@@ -209,10 +283,16 @@ export function AdminOpsPage() {
               <AdminListStatus empty emptyText="暂无场景数据" />
             ) : (
               scenes.map((sc) => (
-                <div className="ops-scene-row" key={sc.scene_id}>
+                <div className={`ops-scene-row ops-scene-head-health ops-health-${sc.health}`} key={sc.scene_id}>
                   <span>
                     {sc.no ? `${sc.no} ` : ""}
                     {sc.title}
+                  </span>
+                  <span>
+                    <em className={`ops-pill health-${sc.health}`}>
+                      {sc.health === "good" ? "正常" : sc.health === "warn" ? "! 关注" : "! 异常"}
+                    </em>
+                    <small className="ops-health-reason">{sc.health_reason}</small>
                   </span>
                   <span>
                     <em className={sc.open ? "ops-pill open" : "ops-pill closed"}>
@@ -229,13 +309,30 @@ export function AdminOpsPage() {
           </div>
         </section>
 
-        <section className="card ops-panel ops-alerts">
+        <section className="card ops-panel">
           <div className="ops-panel-head">
-            <h3>运行提醒</h3>
+            <h3>实验漏斗</h3>
           </div>
-          <ul>
-            {alerts.map((a) => (
-              <li key={a}>{a}</li>
+          <ul className="ops-funnel">
+            {funnel.map((step) => (
+              <li key={step.key} className={step.highlight_drop ? "ops-funnel-drop" : undefined}>
+                <div className="ops-funnel-label">
+                  <span>
+                    {step.highlight_drop ? "! " : ""}
+                    {step.label}
+                    {step.highlight_drop && step.drop_from_prev != null ? (
+                      <small className="ops-drop-tag">较上阶少 {step.drop_from_prev} 人</small>
+                    ) : null}
+                  </span>
+                  <b>
+                    {step.count}
+                    <small>{step.rate}%</small>
+                  </b>
+                </div>
+                <div className="ops-funnel-bar">
+                  <i style={{ width: `${(step.count / maxFunnel) * 100}%` }} />
+                </div>
+              </li>
             ))}
           </ul>
         </section>

@@ -9,6 +9,7 @@ import {
 } from "react";
 import * as authApi from "../api/auth";
 import type { User } from "../api/auth";
+import { leavePresence } from "../api/presence";
 import { setToken } from "../api/client";
 
 type AuthContextValue = {
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    leavePresence().catch(() => undefined);
     setToken(null);
     setUser(null);
   }, []);

@@ -6,6 +6,7 @@ import { useAuth } from "./context/AuthContext";
 import { useDemo } from "./context/DemoContext";
 import { useSudoView } from "./context/SudoViewContext";
 import { useToast } from "./context/ToastContext";
+import { usePresenceHeartbeat } from "./hooks/usePresenceHeartbeat";
 import { isStaff, isSuperAdmin } from "./lib/roles";
 import { AuthPage } from "./pages/AuthPage";
 import { AdminAccountsPage } from "./pages/AdminAccountsPage";
@@ -60,6 +61,8 @@ export default function App() {
   const [view, setView] = useState<View>("bfi");
   const [demoEpoch, setDemoEpoch] = useState(0);
   const [sudoResetBusy, setSudoResetBusy] = useState(false);
+
+  usePresenceHeartbeat();
 
   useLayoutEffect(() => {
     if (!user) {
@@ -171,7 +174,8 @@ export default function App() {
       content = <ProfilePage />;
       break;
     case "ops":
-      content = staff && !demoMode ? <AdminOpsPage /> : <BfiPage />;
+      content =
+        staff && !demoMode ? <AdminOpsPage onNavigate={setView} /> : <BfiPage />;
       break;
     case "users":
       content = staff && !demoMode ? <AdminUsersPage /> : <BfiPage />;

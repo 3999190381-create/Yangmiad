@@ -156,6 +156,8 @@ export type OpsFunnelStep = {
   label: string;
   count: number;
   rate: number;
+  drop_from_prev?: number | null;
+  highlight_drop?: boolean;
 };
 
 export type OpsSceneRow = {
@@ -169,11 +171,35 @@ export type OpsSceneRow = {
   completion_rate: number;
   avg_wait_seconds: number | null;
   timeout_rate: number | null;
+  health: "good" | "warn" | "bad";
+  health_reason: string;
+};
+
+export type OpsAlertEvent = {
+  id: string;
+  key: string;
+  severity: "warning" | "critical";
+  title: string;
+  detail: string;
+  action_label: string;
+  action_view: string;
+  first_seen_at: string;
+  last_seen_at: string;
 };
 
 export type OpsOverview = {
   scope: "platform" | "team";
   updated_at: string;
+  sampled_at: string;
+  status: {
+    level: "ok" | "attention" | "critical";
+    label: string;
+    headline: string;
+    summary: string;
+    online: number;
+    queue: number;
+    playing_people: number;
+  };
   kpi: {
     online: number;
     online_delta: number | null;
@@ -188,6 +214,7 @@ export type OpsOverview = {
   trend: OpsTrendPoint[];
   funnel: OpsFunnelStep[];
   scenes: OpsSceneRow[];
+  events: OpsAlertEvent[];
   alerts: string[];
 };
 
