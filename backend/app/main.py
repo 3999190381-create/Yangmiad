@@ -108,6 +108,7 @@ def root():
         "leaderboard": "GET /api/v1/leaderboard",
         "admin": {
             "stats": "GET /api/v1/admin/stats/overview",
+            "ops_overview": "GET /api/v1/admin/stats/ops-overview",
             "users": "GET /api/v1/admin/users",
             "personality": "GET /api/v1/admin/users/{id}/personality",
         },

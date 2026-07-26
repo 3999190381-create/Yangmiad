@@ -8,6 +8,7 @@ import {
   FileText,
   FlaskConical,
   KeyRound,
+  LayoutDashboard,
   LayoutList,
   LogOut,
   Megaphone,
@@ -30,6 +31,7 @@ type View =
   | "rank"
   | "notices"
   | "profile"
+  | "ops"
   | "users"
   | "experiments"
   | "export"
@@ -54,6 +56,7 @@ const superAdminNavGroups: NavGroup[] = [
   {
     label: "实验运营",
     items: [
+      { id: "ops", icon: LayoutDashboard, label: "运营总览" },
       { id: "users", icon: Users, label: "参与者数据" },
       { id: "experiments", icon: FlaskConical, label: "博弈实验" },
       { id: "export", icon: Download, label: "导出" },
@@ -87,6 +90,7 @@ const subAdminNavGroups: NavGroup[] = [
   {
     label: "我的团队",
     items: [
+      { id: "ops", icon: LayoutDashboard, label: "团队概览" },
       { id: "users", icon: Users, label: "我的参与者" },
       { id: "invites", icon: KeyRound, label: "我的邀请码" },
     ],
@@ -103,6 +107,7 @@ const fallbackTitles: Record<View, [string, string]> = {
   rank: ["排行榜", "看看本周谁最擅长建立合作"],
   notices: ["公告栏", "测试通告与版本更新日志"],
   profile: ["我的账号", "查看资料并自行修改登录密码"],
+  ops: ["运营总览", "实时状态、活跃趋势与实验运行情况"],
   users: ["参与者数据", "查看和管理注册过来的同学"],
   experiments: ["博弈实验", "开关实验、调整场景"],
   export: ["数据导出", "按层级下载用户、问卷与博弈分析文件"],
@@ -182,6 +187,10 @@ export function AppShell({
   const pageCfg = byKey[view];
   const titles = fallbackTitles[view] ?? fallbackTitles.users;
   let [fallbackTitle, fallbackSub] = titles;
+  if (view === "ops" && subAdmin && !demoMode) {
+    fallbackTitle = "团队概览";
+    fallbackSub = "只统计用你转发的邀请码注册的参与者";
+  }
   if (view === "users" && subAdmin && !demoMode) {
     fallbackTitle = "我的参与者";
     fallbackSub = "只能看到用你转发的邀请码注册的人";

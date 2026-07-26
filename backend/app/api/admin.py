@@ -48,6 +48,7 @@ from app.services.app_version import (
     get_app_display_version,
     set_app_display_version,
 )
+from app.services.ops_dashboard import build_ops_dashboard
 from app.services.stats import (
     admin_overview_stats,
     latest_personality,
@@ -108,6 +109,12 @@ def _survey_retake_state(db: Session, user_id: int) -> tuple[bool, int, str | No
 @router.get("/stats/overview", response_model=AdminStatsOut)
 def stats_overview(db: Session = Depends(get_db), _: User = Depends(get_current_super_admin)):
     return AdminStatsOut(**admin_overview_stats(db))
+
+
+@router.get("/stats/ops-overview")
+def ops_overview(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """运营总览：实时状态、活跃趋势、实验漏斗、场景运行与提醒。子管按团队范围。"""
+    return build_ops_dashboard(db, admin)
 
 
 @router.get("/users", response_model=AdminUsersOut)

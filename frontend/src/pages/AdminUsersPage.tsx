@@ -178,9 +178,32 @@ export function AdminUsersPage() {
           ))}
         </div>
       ) : (
-        <p style={{ marginBottom: 16, color: "#666" }}>
-          这里只能看到用你转发的邀请码注册的参与者。
-        </p>
+        <div className="statgrid admin-stats">
+          {[
+            ["我的参与者", String(users.length), "用你转发的邀请码注册"],
+            [
+              "已交问卷",
+              String(users.filter((u) => u.has_submitted_survey).length),
+              "本页列表中已提交人数",
+            ],
+            [
+              "已有人格",
+              String(users.filter((u) => u.has_personality).length),
+              "可查看人格画像",
+            ],
+            [
+              "待复核",
+              String(users.filter((u) => u.quality_review_status === "pending").length),
+              "问卷质量待人工复核",
+            ],
+          ].map(([a, b, c]) => (
+            <div className="stat card" key={a}>
+              <span>{a}</span>
+              <b>{b}</b>
+              <em>{c}</em>
+            </div>
+          ))}
+        </div>
       )}
 
       <section className="table card user-table">

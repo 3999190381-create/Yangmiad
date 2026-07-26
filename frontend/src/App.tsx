@@ -14,6 +14,7 @@ import { AdminContentPage } from "./pages/AdminContentPage";
 import { AdminExperimentsPage } from "./pages/AdminExperimentsPage";
 import { AdminExportPage } from "./pages/AdminExportPage";
 import { AdminPagesPage } from "./pages/AdminPagesPage";
+import { AdminOpsPage } from "./pages/AdminOpsPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { BfiPage } from "./pages/BfiPage";
 import { GamesPage } from "./pages/GamesPage";
@@ -22,6 +23,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { RankPage } from "./pages/RankPage";
 
 const staffViews = new Set<View>([
+  "ops",
   "users",
   "experiments",
   "export",
@@ -43,7 +45,7 @@ const superOnlyViews = new Set<View>([
 ]);
 
 function homeViewFor(role: string | undefined): View {
-  return isStaff(role) ? "users" : "bfi";
+  return isStaff(role) ? "ops" : "bfi";
 }
 
 function normalizeView(view: View): View {
@@ -73,7 +75,7 @@ export default function App() {
     if (!isStaff(effectiveRole)) return;
     if (demoMode) {
       exitDemo();
-      setView("users");
+      setView("ops");
       return;
     }
     try {
@@ -148,7 +150,7 @@ export default function App() {
   } else if (!staff) {
     safeView = "bfi";
   } else if (superOnlyViews.has(safeView) && !superAdmin) {
-    safeView = "users";
+    safeView = "ops";
   }
 
   let content = null;
@@ -167,6 +169,9 @@ export default function App() {
       break;
     case "profile":
       content = <ProfilePage />;
+      break;
+    case "ops":
+      content = staff && !demoMode ? <AdminOpsPage /> : <BfiPage />;
       break;
     case "users":
       content = staff && !demoMode ? <AdminUsersPage /> : <BfiPage />;

@@ -144,6 +144,57 @@ export function getAdminStats() {
   return api<AdminStats>("/api/v1/admin/stats/overview");
 }
 
+export type OpsTrendPoint = {
+  ts: string;
+  online: number;
+  playing: number;
+  queue: number;
+};
+
+export type OpsFunnelStep = {
+  key: string;
+  label: string;
+  count: number;
+  rate: number;
+};
+
+export type OpsSceneRow = {
+  scene_id: number;
+  scene_key: string;
+  title: string;
+  no: string;
+  open: boolean;
+  required: boolean;
+  participants: number;
+  completion_rate: number;
+  avg_wait_seconds: number | null;
+  timeout_rate: number | null;
+};
+
+export type OpsOverview = {
+  scope: "platform" | "team";
+  updated_at: string;
+  kpi: {
+    online: number;
+    online_delta: number | null;
+    queue: number;
+    queue_delta: number | null;
+    playing_matches: number;
+    playing_people: number;
+    playing_delta: number | null;
+    today_new: number;
+    today_completed: number;
+  };
+  trend: OpsTrendPoint[];
+  funnel: OpsFunnelStep[];
+  scenes: OpsSceneRow[];
+  alerts: string[];
+};
+
+export function getOpsOverview() {
+  return api<OpsOverview>("/api/v1/admin/stats/ops-overview");
+}
+
 export function getAdminUsers(q?: string) {
   const qs = q ? `?q=${encodeURIComponent(q)}` : "";
   return api<{ total: number; items: AdminUser[] }>(`/api/v1/admin/users${qs}`);
