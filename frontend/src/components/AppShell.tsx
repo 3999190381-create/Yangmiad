@@ -58,7 +58,7 @@ const superAdminNavGroups: NavGroup[] = [
     items: [
       { id: "ops", icon: LayoutDashboard, label: "运营总览" },
       { id: "users", icon: Users, label: "参与者数据" },
-      { id: "experiments", icon: FlaskConical, label: "博弈实验" },
+      { id: "experiments", icon: FlaskConical, label: "场景管理" },
       { id: "export", icon: Download, label: "导出" },
     ],
   },
@@ -109,14 +109,14 @@ const fallbackTitles: Record<View, [string, string]> = {
   profile: ["我的账号", "查看资料并自行修改登录密码"],
   ops: ["运营总览", "实时状态、活跃趋势与实验运行情况"],
   users: ["参与者数据", "查看和管理注册过来的同学"],
-  experiments: ["博弈实验", "开关实验、调整场景"],
+  experiments: ["场景管理", "开关场景、编辑文案，并实时预览参与端效果"],
   export: ["数据导出", "按层级下载用户、问卷与博弈分析文件"],
   accounts: ["邀请码", "创建邀请码，分给子管去拉人"],
   invites: ["邀请码", "创建邀请码，分给子管去拉人"],
   sub_admins: ["子管理员", "查看子管，启用或禁用"],
   audit: ["操作记录", "后台发码、分配、启停等操作的留痕"],
   pages: ["参与端页面", "控制用户侧菜单页显示与标题"],
-  content: ["文案与公告", "改说明文字、场景介绍，发公告"],
+  content: ["文案与公告", "改说明文字、发公告；场景请到「场景管理」"],
 };
 
 type Props = {

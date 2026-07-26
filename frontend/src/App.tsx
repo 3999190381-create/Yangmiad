@@ -16,6 +16,7 @@ import { AdminExperimentsPage } from "./pages/AdminExperimentsPage";
 import { AdminExportPage } from "./pages/AdminExportPage";
 import { AdminPagesPage } from "./pages/AdminPagesPage";
 import { AdminOpsPage } from "./pages/AdminOpsPage";
+import { AdminTeamPage } from "./pages/AdminTeamPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { BfiPage } from "./pages/BfiPage";
 import { GamesPage } from "./pages/GamesPage";
@@ -175,13 +176,36 @@ export default function App() {
       break;
     case "ops":
       content =
-        staff && !demoMode ? <AdminOpsPage onNavigate={setView} /> : <BfiPage />;
+        staff && !demoMode ? (
+          superAdmin ? (
+            <AdminOpsPage onNavigate={setView} />
+          ) : (
+            <AdminTeamPage onNavigate={setView} />
+          )
+        ) : (
+          <BfiPage />
+        );
       break;
     case "users":
       content = staff && !demoMode ? <AdminUsersPage /> : <BfiPage />;
       break;
     case "experiments":
-      content = superAdmin && !demoMode ? <AdminExperimentsPage /> : <BfiPage />;
+      content =
+        superAdmin && !demoMode ? (
+          <AdminExperimentsPage
+            onViewParticipant={async () => {
+              try {
+                await enterDemo();
+                setView("games");
+                toast("已保存并进入演示模式，可在博弈页查看参与端效果");
+              } catch (e) {
+                toast(e instanceof ApiError ? e.message : "进入演示模式失败");
+              }
+            }}
+          />
+        ) : (
+          <BfiPage />
+        );
       break;
     case "export":
       content = superAdmin && !demoMode ? <AdminExportPage /> : <BfiPage />;

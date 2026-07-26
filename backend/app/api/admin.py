@@ -49,6 +49,7 @@ from app.services.app_version import (
     set_app_display_version,
 )
 from app.services.ops_dashboard import build_ops_dashboard
+from app.services.team_overview import build_team_overview
 from app.services.stats import (
     admin_overview_stats,
     latest_personality,
@@ -112,9 +113,17 @@ def stats_overview(db: Session = Depends(get_db), _: User = Depends(get_current_
 
 
 @router.get("/stats/ops-overview")
-def ops_overview(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
-    """运营总览：实时状态、活跃趋势、实验漏斗、场景运行与提醒。子管按团队范围。"""
+def ops_overview(db: Session = Depends(get_db), admin: User = Depends(get_current_super_admin)):
+    """总管运营总览：实时状态、活跃趋势、实验漏斗、场景运行与提醒。"""
     return build_ops_dashboard(db, admin)
+
+
+@router.get("/stats/team-overview")
+def team_overview(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """子管「我的团队概览」。"""
+    if admin.role != ROLE_SUB and not is_sudo(admin):
+        raise HTTPException(status_code=403, detail="仅子管理员可查看团队概览")
+    return build_team_overview(db, admin)
 
 
 @router.get("/users", response_model=AdminUsersOut)

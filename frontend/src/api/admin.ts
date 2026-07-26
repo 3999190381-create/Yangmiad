@@ -222,6 +222,62 @@ export function getOpsOverview() {
   return api<OpsOverview>("/api/v1/admin/stats/ops-overview");
 }
 
+export type TeamTrendDay = {
+  date: string;
+  label: string;
+  recruited: number;
+  completed: number;
+};
+
+export type TeamInviteProgress = {
+  id: number;
+  code: string;
+  note: string;
+  enabled: boolean;
+  used_count: number;
+  max_uses: number;
+  unlimited: boolean;
+  remaining: number | null;
+  progress_pct: number | null;
+};
+
+export type TeamStage = {
+  key: string;
+  label: string;
+  count: number;
+};
+
+export type TeamIncompleteRow = {
+  user_id: number;
+  nickname: string;
+  public_id: string;
+  stage_key: string;
+  progress: string;
+  last_active_at: string | null;
+  last_active_label: string;
+  online: boolean;
+};
+
+export type TeamOverview = {
+  scope: "team";
+  updated_at: string;
+  kpi: {
+    participants: number;
+    online: number;
+    survey_done: number;
+    experiment_done: number;
+  };
+  trend_7d: TeamTrendDay[];
+  invites: TeamInviteProgress[];
+  stages: TeamStage[];
+  incomplete: TeamIncompleteRow[];
+  incomplete_total: number;
+};
+
+export function getTeamOverview() {
+  return api<TeamOverview>("/api/v1/admin/stats/team-overview");
+}
+
 export function getAdminUsers(q?: string) {
   const qs = q ? `?q=${encodeURIComponent(q)}` : "";
   return api<{ total: number; items: AdminUser[] }>(`/api/v1/admin/users${qs}`);

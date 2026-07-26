@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   createAdminAnnouncement,
@@ -6,22 +6,19 @@ import {
   getAdminAnnouncements,
   getAdminAppVersion,
   getAdminContentBlocks,
-  getAdminExperiments,
   patchAdminAnnouncement,
   patchAdminAppVersion,
   patchAdminContentBlock,
-  patchScene,
   type AdminAnnouncement,
   type AdminContentBlock,
-  type AdminScene,
   type AnnouncementKind,
   type AnnouncementStatus,
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
-import { ModalOverlay } from "../components/ModalPortal";
+import { MarkdownBody } from "../components/MarkdownBody";
 import { useToast } from "../context/ToastContext";
 
-type Tab = "announcements" | "blocks" | "scenes";
+type Tab = "announcements" | "blocks";
 
 const BLOCK_LABELS: Record<string, string> = {
   "bfi.intro": "BFI 理论导读",
@@ -48,39 +45,47 @@ export function AdminContentPage() {
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("announcements");
   const [blocks, setBlocks] = useState<AdminContentBlock[]>([]);
-  const [scenes, setScenes] = useState<AdminScene[]>([]);
   const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
   const [editBlock, setEditBlock] = useState<AdminContentBlock | null>(null);
-  const [editScene, setEditScene] = useState<AdminScene | null>(null);
   const [editAnn, setEditAnn] = useState<AdminAnnouncement | null>(null);
   const [creatingAnn, setCreatingAnn] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [annForm, setAnnForm] = useState(emptyAnnForm);
-  const [sceneForm, setSceneForm] = useState({
-    title: "",
-    short_desc: "",
-    option_a: "",
-    option_b: "",
-    option_a_text: "",
-    option_b_text: "",
-  });
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [appVersion, setAppVersion] = useState("v0.4.1");
   const [versionDraft, setVersionDraft] = useState("v0.4.1");
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function insertMarkdown(before: string, after = "", placeholder = "") {
+    const el = bodyRef.current;
+    const value = annForm.body;
+    if (!el) {
+      setAnnForm((f) => ({ ...f, body: `${value}${before}${placeholder}${after}` }));
+      return;
+    }
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? value.length;
+    const selected = value.slice(start, end) || placeholder;
+    const next = value.slice(0, start) + before + selected + after + value.slice(end);
+    setAnnForm((f) => ({ ...f, body: next }));
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + before.length + selected.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
 
   async function load() {
     setLoading(true);
     try {
-      const [b, exps, anns, ver] = await Promise.all([
+      const [b, anns, ver] = await Promise.all([
         getAdminContentBlocks(),
-        getAdminExperiments(),
         getAdminAnnouncements(),
         getAdminAppVersion().catch(() => ({ version: "v0.4.1" })),
       ]);
       setBlocks(b);
-      setScenes(exps.flatMap((e) => e.scenes));
       setAnnouncements(anns);
       setAppVersion(ver.version);
       setVersionDraft(ver.version);
@@ -105,18 +110,6 @@ export function AdminContentPage() {
     setEditBlock(b);
     setTitle(b.title);
     setBody(b.body);
-  }
-
-  function openScene(s: AdminScene) {
-    setEditScene(s);
-    setSceneForm({
-      title: s.title,
-      short_desc: s.short_desc,
-      option_a: s.option_a,
-      option_b: s.option_b,
-      option_a_text: s.option_a_text,
-      option_b_text: s.option_b_text,
-    });
   }
 
   function openCreateAnn() {
@@ -150,21 +143,6 @@ export function AdminContentPage() {
       setEditBlock(null);
       await load();
       toast("内容已保存");
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : "保存失败");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveScene() {
-    if (!editScene) return;
-    setBusy(true);
-    try {
-      await patchScene(editScene.id, sceneForm);
-      setEditScene(null);
-      await load();
-      toast("场景文案已保存");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "保存失败");
     } finally {
@@ -240,7 +218,203 @@ export function AdminContentPage() {
     }
   }
 
-  const annModalOpen = creatingAnn || editAnn != null;
+  const annEditorOpen = creatingAnn || editAnn != null;
+
+  if (annEditorOpen) {
+    return (
+      <div className="page editor-page">
+        <button className="backbtn" type="button" onClick={closeAnnModal} disabled={busy}>
+          ← 返回公告列表
+        </button>
+        <section className="hero card">
+          <div>
+            <div className="eyebrow">内容管理</div>
+            <h2>{creatingAnn ? "新建公告" : "编辑公告"}</h2>
+            <p>左侧编辑，右侧为参与端真实样式预览（含公告栏字体）。</p>
+          </div>
+        </section>
+
+        <section className="card editor-workspace">
+          <div className="scene-editor-body editor-split">
+            <div className="scene-editor-form cms-form">
+              <label className="field">
+                类型
+                <select
+                  value={annForm.kind}
+                  onChange={(e) =>
+                    setAnnForm((f) => ({
+                      ...f,
+                      kind: e.target.value as AnnouncementKind,
+                    }))
+                  }
+                >
+                  <option value="notice">测试通告</option>
+                  <option value="changelog">更新日志</option>
+                </select>
+              </label>
+              <label className="field">
+                标题
+                <input
+                  value={annForm.title}
+                  onChange={(e) => setAnnForm((f) => ({ ...f, title: e.target.value }))}
+                  placeholder="例如：本周测试安排 / v0.2 更新说明"
+                />
+              </label>
+              <div className="field">
+                <span>正文（Markdown）</span>
+                <div className="md-toolbar">
+                  <button type="button" onClick={() => insertMarkdown("**", "**", "加粗文字")}>
+                    加粗
+                  </button>
+                  <button type="button" onClick={() => insertMarkdown("## ", "", "小标题")}>
+                    标题
+                  </button>
+                  <button type="button" onClick={() => insertMarkdown("- ", "", "列表项")}>
+                    列表
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertMarkdown("[", "](https://)", "链接文字")}
+                  >
+                    链接
+                  </button>
+                </div>
+                <textarea
+                  ref={bodyRef}
+                  rows={12}
+                  value={annForm.body}
+                  onChange={(e) => setAnnForm((f) => ({ ...f, body: e.target.value }))}
+                  placeholder={"支持 Markdown，例如：\n## 更新要点\n- 第一项\n- **重点**"}
+                />
+              </div>
+              <label className="field">
+                状态
+                <select
+                  value={annForm.status}
+                  onChange={(e) =>
+                    setAnnForm((f) => ({
+                      ...f,
+                      status: e.target.value as AnnouncementStatus,
+                    }))
+                  }
+                >
+                  <option value="draft">草稿（仅管理可见）</option>
+                  <option value="published">发布（参与端可见）</option>
+                </select>
+              </label>
+              <label
+                className="field"
+                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={annForm.pinned}
+                  onChange={(e) => setAnnForm((f) => ({ ...f, pinned: e.target.checked }))}
+                />
+                置顶显示
+              </label>
+            </div>
+
+            <aside className="scene-editor-preview">
+              <div className="scene-preview-toolbar">
+                <strong>参与端实时预览</strong>
+                <span className="ops-hint" style={{ margin: 0 }}>
+                  与公告栏字体、排版一致
+                </span>
+              </div>
+              <div className="ann-editor-preview-frame notices-page">
+                <article
+                  className={`card notice-item${annForm.pinned ? " is-pinned" : ""}`}
+                >
+                  <div className="notice-meta">
+                    <span className={`notice-kind kind-${annForm.kind}`}>
+                      {KIND_LABEL[annForm.kind] || annForm.kind}
+                    </span>
+                    {annForm.pinned ? <span className="notice-pin">置顶</span> : null}
+                    <span className="notice-pin">
+                      {annForm.status === "published" ? "已发布" : "草稿预览"}
+                    </span>
+                    <time>
+                      {new Date().toLocaleString("zh-CN", {
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  </div>
+                  <h3 className="ann-title">{annForm.title.trim() || "公告标题"}</h3>
+                  <MarkdownBody content={annForm.body || ""} className="ann-md" />
+                </article>
+              </div>
+            </aside>
+          </div>
+
+          <div className="editor-page-foot">
+            <button className="secondary" type="button" onClick={closeAnnModal} disabled={busy}>
+              取消
+            </button>
+            <button className="primary" type="button" disabled={busy} onClick={saveAnn}>
+              {busy ? "保存中…" : "保存"}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (editBlock) {
+    return (
+      <div className="page editor-page">
+        <button
+          className="backbtn"
+          type="button"
+          onClick={() => setEditBlock(null)}
+          disabled={busy}
+        >
+          ← 返回平台文案
+        </button>
+        <section className="hero card">
+          <div>
+            <div className="eyebrow">内容管理</div>
+            <h2>{BLOCK_LABELS[editBlock.block_key] || editBlock.block_key}</h2>
+            <p>{editBlock.block_key} · 修改后参与端立即生效</p>
+          </div>
+        </section>
+        <section className="card editor-workspace editor-simple">
+          <div className="cms-form" style={{ padding: "18px 22px" }}>
+            <label className="field">
+              标题
+              <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="field">
+              正文
+              <textarea
+                rows={12}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="支持多行。公告留空则不展示横幅。"
+              />
+            </label>
+          </div>
+          <div className="editor-page-foot">
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => setEditBlock(null)}
+              disabled={busy}
+            >
+              取消
+            </button>
+            <button className="primary" type="button" disabled={busy} onClick={saveBlock}>
+              {busy ? "保存中…" : "保存"}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -248,7 +422,7 @@ export function AdminContentPage() {
         <div>
           <div className="eyebrow">内容管理</div>
           <h2>内容管理</h2>
-          <p>发布测试通告与更新日志，并编辑问卷说明、大厅文案与博弈场景文案。</p>
+          <p>发布测试通告与更新日志，并编辑问卷说明、大厅等平台文案。场景文案请到「场景管理」。</p>
         </div>
       </section>
 
@@ -294,13 +468,6 @@ export function AdminContentPage() {
           onClick={() => setTab("blocks")}
         >
           平台文案
-        </button>
-        <button
-          type="button"
-          className={tab === "scenes" ? "active" : ""}
-          onClick={() => setTab("scenes")}
-        >
-          场景文案
         </button>
       </div>
 
@@ -391,243 +558,6 @@ export function AdminContentPage() {
         </section>
       )}
 
-      {tab === "scenes" && (
-        <section className="card">
-          <div className="tablehead">
-            <h3>实验场景</h3>
-          </div>
-          <div className="manage-list">
-            {loading ? (
-              <AdminListStatus loading />
-            ) : scenes.length === 0 ? (
-              <AdminListStatus empty emptyText="暂无场景" />
-            ) : (
-              scenes.map((s) => (
-                <div className="manage-item" key={s.id}>
-                  <i>{s.no}</i>
-                  <div>
-                    <b>{s.title}</b>
-                    <small>
-                      {s.scene_key} · {s.short_desc.slice(0, 48)}
-                      {s.short_desc.length > 48 ? "…" : ""}
-                    </small>
-                  </div>
-                  <span className={`badge ${s.enabled ? "" : "warn"}`}>
-                    {s.enabled ? "启用" : "停用"}
-                  </span>
-                  <div className="actions">
-                    <button type="button" onClick={() => openScene(s)}>
-                      编辑文案
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      )}
-
-      {annModalOpen && (
-        <ModalOverlay onClose={closeAnnModal}>
-          <div className="profile-modal cms-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="profile-modal-head">
-              <div className="profile-person">
-                <i>!</i>
-                <div>
-                  <b>{creatingAnn ? "新建公告" : "编辑公告"}</b>
-                  <small>测试通告或更新日志</small>
-                </div>
-              </div>
-              <button type="button" onClick={closeAnnModal}>
-                ×
-              </button>
-            </div>
-            <div className="cms-form">
-              <label className="field">
-                类型
-                <select
-                  value={annForm.kind}
-                  onChange={(e) =>
-                    setAnnForm((f) => ({
-                      ...f,
-                      kind: e.target.value as AnnouncementKind,
-                    }))
-                  }
-                >
-                  <option value="notice">测试通告</option>
-                  <option value="changelog">更新日志</option>
-                </select>
-              </label>
-              <label className="field">
-                标题
-                <input
-                  value={annForm.title}
-                  onChange={(e) => setAnnForm((f) => ({ ...f, title: e.target.value }))}
-                  placeholder="例如：本周测试安排 / v0.2 更新说明"
-                />
-              </label>
-              <label className="field">
-                正文
-                <textarea
-                  rows={8}
-                  value={annForm.body}
-                  onChange={(e) => setAnnForm((f) => ({ ...f, body: e.target.value }))}
-                  placeholder="支持 Markdown。可用标题、列表、加粗等，例如：## 更新要点"
-                />
-              </label>
-              <label className="field">
-                状态
-                <select
-                  value={annForm.status}
-                  onChange={(e) =>
-                    setAnnForm((f) => ({
-                      ...f,
-                      status: e.target.value as AnnouncementStatus,
-                    }))
-                  }
-                >
-                  <option value="draft">草稿（仅管理可见）</option>
-                  <option value="published">发布（参与端可见）</option>
-                </select>
-              </label>
-              <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <input
-                  type="checkbox"
-                  checked={annForm.pinned}
-                  onChange={(e) => setAnnForm((f) => ({ ...f, pinned: e.target.checked }))}
-                />
-                置顶显示
-              </label>
-              <div className="cms-form-actions">
-                <button className="secondary" type="button" onClick={closeAnnModal}>
-                  取消
-                </button>
-                <button className="primary" type="button" disabled={busy} onClick={saveAnn}>
-                  {busy ? "保存中…" : "保存"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalOverlay>
-      )}
-
-      {editBlock && (
-        <ModalOverlay onClose={() => setEditBlock(null)}>
-          <div className="profile-modal cms-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="profile-modal-head">
-              <div className="profile-person">
-                <i>✦</i>
-                <div>
-                  <b>{BLOCK_LABELS[editBlock.block_key] || editBlock.block_key}</b>
-                  <small>{editBlock.block_key}</small>
-                </div>
-              </div>
-              <button type="button" onClick={() => setEditBlock(null)}>
-                ×
-              </button>
-            </div>
-            <div className="cms-form">
-              <label className="field">
-                标题
-                <input value={title} onChange={(e) => setTitle(e.target.value)} />
-              </label>
-              <label className="field">
-                正文
-                <textarea
-                  rows={8}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="支持多行。公告留空则不展示横幅。"
-                />
-              </label>
-              <div className="cms-form-actions">
-                <button className="secondary" type="button" onClick={() => setEditBlock(null)}>
-                  取消
-                </button>
-                <button className="primary" type="button" disabled={busy} onClick={saveBlock}>
-                  保存
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalOverlay>
-      )}
-
-      {editScene && (
-        <ModalOverlay onClose={() => setEditScene(null)}>
-          <div className="profile-modal cms-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="profile-modal-head">
-              <div className="profile-person">
-                <i>{editScene.no}</i>
-                <div>
-                  <b>场景文案</b>
-                  <small>{editScene.scene_key}</small>
-                </div>
-              </div>
-              <button type="button" onClick={() => setEditScene(null)}>
-                ×
-              </button>
-            </div>
-            <div className="cms-form">
-              <label className="field">
-                标题
-                <input
-                  value={sceneForm.title}
-                  onChange={(e) => setSceneForm((f) => ({ ...f, title: e.target.value }))}
-                />
-              </label>
-              <label className="field">
-                简介
-                <textarea
-                  rows={3}
-                  value={sceneForm.short_desc}
-                  onChange={(e) => setSceneForm((f) => ({ ...f, short_desc: e.target.value }))}
-                />
-              </label>
-              <div className="cms-option-grid">
-                <label className="field">
-                  选项 A 名称
-                  <input
-                    value={sceneForm.option_a}
-                    onChange={(e) => setSceneForm((f) => ({ ...f, option_a: e.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  选项 B 名称
-                  <input
-                    value={sceneForm.option_b}
-                    onChange={(e) => setSceneForm((f) => ({ ...f, option_b: e.target.value }))}
-                  />
-                </label>
-              </div>
-              <label className="field">
-                选项 A 说明
-                <textarea
-                  rows={3}
-                  value={sceneForm.option_a_text}
-                  onChange={(e) => setSceneForm((f) => ({ ...f, option_a_text: e.target.value }))}
-                />
-              </label>
-              <label className="field">
-                选项 B 说明
-                <textarea
-                  rows={3}
-                  value={sceneForm.option_b_text}
-                  onChange={(e) => setSceneForm((f) => ({ ...f, option_b_text: e.target.value }))}
-                />
-              </label>
-              <div className="cms-form-actions">
-                <button className="secondary" type="button" onClick={() => setEditScene(null)}>
-                  取消
-                </button>
-                <button className="primary" type="button" disabled={busy} onClick={saveScene}>
-                  保存
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalOverlay>
-      )}
     </div>
   );
 }

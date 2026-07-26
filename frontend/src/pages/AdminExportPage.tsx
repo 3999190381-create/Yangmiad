@@ -120,7 +120,7 @@ export function AdminExportPage() {
       {active ? (
         <ModalOverlay onClose={() => !busy && setActive(null)}>
           <section
-            className="modal card export-modal"
+            className="profile-modal export-modal"
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}

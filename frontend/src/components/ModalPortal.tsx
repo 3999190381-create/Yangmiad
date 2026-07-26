@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 /** 将模态挂到 document.body，避免侧栏/入场动画祖先截断 fixed 遮罩 */
 export function ModalPortal({ children }: { children: ReactNode }) {
@@ -19,9 +19,24 @@ export function ModalOverlay({
   children,
   className = "profile-overlay",
 }: OverlayProps) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const classes =
+    className.includes("profile-overlay") ||
+    className.includes("modal-overlay") ||
+    className.includes("ann-overlay")
+      ? className
+      : `profile-overlay ${className}`;
+
   return (
     <ModalPortal>
-      <div className={className} onClick={onClose} role="presentation">
+      <div className={classes} onClick={onClose} role="presentation">
         {children}
       </div>
     </ModalPortal>

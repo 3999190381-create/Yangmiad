@@ -44,7 +44,7 @@ export function NoticesPage() {
   }, [items, filter]);
 
   return (
-    <div className="page">
+    <div className="page notices-page">
       <section className="hero card">
         <div>
           <div className="eyebrow">公告与更新</div>
