@@ -515,8 +515,9 @@ html,body{background:var(--bg)}
 .auth-face{
   grid-area:1 / 1;
   width:100%;
-  height:auto;
-  align-self:stretch;
+  height:max-content;
+  /* 槽高始终取较高的注册面；卡片本身不撑开，避免登录底下留白 */
+  align-self:center;
   box-sizing:border-box;
   backface-visibility:hidden;
   -webkit-backface-visibility:hidden;
@@ -1906,10 +1907,17 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 
 /* ?????????? + ???? */
 .nav {
+  overflow-x: hidden;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
   padding-right: 2px;
+}
+.nav-scroll-shell {
+  margin-top: 28px;
+}
+.nav-scroll-shell .nav {
+  margin-top: 0;
 }
 .nav-group {
   margin-bottom: 14px;

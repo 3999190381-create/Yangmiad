@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { getSiteAnnouncements, type SiteAnnouncement } from "../api/admin";
 import { MarkdownBody } from "../components/MarkdownBody";
+import { LabLoader } from "../components/LabLoader";
 import { useToast } from "../context/ToastContext";
 
 type Filter = "all" | "notice" | "changelog";
@@ -72,7 +73,7 @@ export function NoticesPage() {
         ))}
       </div>
 
-      {loading && <p>加载中…</p>}
+      {loading ? <LabLoader message="加载公告…" size="md" /> : null}
 
       {!loading && filtered.length === 0 && (
         <section className="card notice-empty">

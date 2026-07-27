@@ -1,4 +1,6 @@
 /** 管理端列表加载中 / 空态（全宽，避免挤在 manage-item 左侧） */
+import { LabLoader } from "./LabLoader";
+
 export function AdminListStatus({
   loading,
   empty,
@@ -20,8 +22,7 @@ export function AdminListStatus({
         role="status"
         aria-live="polite"
       >
-        <span className="admin-spinner" aria-hidden />
-        <span>{message || "加载中…"}</span>
+        <LabLoader message={message || "加载中…"} size={page ? "lg" : "md"} />
       </div>
     );
   }

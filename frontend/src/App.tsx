@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { ApiError } from "./api/client";
 import * as authApi from "./api/auth";
 import { AppShell, type View } from "./components/AppShell";
+import { LabLoader } from "./components/LabLoader";
 import { useAuth } from "./context/AuthContext";
 import { useDemo } from "./context/DemoContext";
 import { useSudoView } from "./context/SudoViewContext";
@@ -136,8 +137,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div style={{ padding: 40, textAlign: "center" }}>
-        正在恢复登录状态…
+      <div className="lab-boot">
+        <LabLoader message="正在恢复登录状态…" size="lg" />
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { getLeaderboard, type LeaderboardEntry } from "../api/admin";
+import { LabLoader } from "../components/LabLoader";
 import { useToast } from "../context/ToastContext";
 import { useSiteContent } from "../hooks/useSite";
 
@@ -83,7 +84,7 @@ export function RankPage() {
         </div>
         {loading && (
           <div className="row" style={{ gridTemplateColumns: "1fr" }}>
-            <span>加载中…</span>
+            <LabLoader message="加载排行…" size="sm" />
           </div>
         )}
         {!loading &&

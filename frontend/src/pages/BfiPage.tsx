@@ -4,6 +4,7 @@ import * as surveyApi from "../api/survey";
 import type { MyResponse, SurveyInstrument } from "../api/survey";
 import { useDemo } from "../context/DemoContext";
 import { useToast } from "../context/ToastContext";
+import { LabLoader } from "../components/LabLoader";
 import { useSiteContent } from "../hooks/useSite";
 
 const PAGE_SIZE = 11;
@@ -263,7 +264,13 @@ export function BfiPage() {
     }
   }
 
-  if (loading) return <div className="page"><p>加载中…</p></div>;
+  if (loading) {
+    return (
+      <div className="page lab-page-loading">
+        <LabLoader message="加载问卷…" size="lg" />
+      </div>
+    );
+  }
 
   if (mine?.status === "submitted" && mine.feedback_unlocked && mine.personality) {
     const p = mine.personality;

@@ -119,7 +119,6 @@ export function AuthPage() {
           <p className="auth-reveal" style={{ ["--d" as string]: "880ms" }}>
             连接人格测量与策略博弈，让每一次决策都成为理解合作行为的线索。
           </p>
-          
         </div>
         <div className="copyright auth-reveal" style={{ ["--d" as string]: "1180ms" }}>
           © 2026 YangMind Lab · {appVersion}

@@ -6,6 +6,7 @@ import * as surveyApi from "../api/survey";
 import type { Personality } from "../api/survey";
 import { useDemo } from "../context/DemoContext";
 import { useToast } from "../context/ToastContext";
+import { LabLoader } from "../components/LabLoader";
 import { useSiteContent } from "../hooks/useSite";
 
 type Stage = "lobby" | "comprehension" | "scenes" | "matching" | "matched" | "pvp";
@@ -394,7 +395,13 @@ export function GamesPage() {
     }
   }
 
-  if (loading) return <div className="page"><p>加载中…</p></div>;
+  if (loading) {
+    return (
+      <div className="page lab-page-loading">
+        <LabLoader message="加载实验…" size="lg" />
+      </div>
+    );
+  }
 
   if (stage === "lobby") {
     const lobby = content["games.lobby"];

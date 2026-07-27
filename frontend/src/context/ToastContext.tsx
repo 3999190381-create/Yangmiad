@@ -36,7 +36,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="status"
         aria-live="polite"
       >
-        {msg}
+        <svg className="toast-star" viewBox="0 0 16 16" aria-hidden>
+          <path
+            d="M8 0.6 9.35 6.65 15.4 8 9.35 9.35 8 15.4 6.65 9.35 0.6 8 6.65 6.65Z"
+            fill="currentColor"
+          />
+        </svg>
+        <span>{msg}</span>
       </div>
     </ToastContext.Provider>
   );

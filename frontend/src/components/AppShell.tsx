@@ -25,6 +25,7 @@ import { useTitleHandoff } from "../hooks/useTitleHandoff";
 import { useSitePages } from "../hooks/useSite";
 import { isStaff, isSubAdmin, isSuperAdmin, type SudoViewAs } from "../lib/roles";
 import { AnnouncementBell } from "./AnnouncementBell";
+import { NavScrollGlow } from "./NavScrollGlow";
 
 type View =
   | "bfi"
@@ -169,6 +170,8 @@ export function AppShell({
   const showParticipantUi = !staff || demoMode;
   const { byKey, pages } = useSitePages();
   const [appVersion, setAppVersion] = useState("v0.4.1");
+  const [sudoFlash, setSudoFlash] = useState(false);
+  const sudoFlashReady = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,6 +184,17 @@ export function AppShell({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!sudoViewAs) return;
+    if (!sudoFlashReady.current) {
+      sudoFlashReady.current = true;
+      return;
+    }
+    setSudoFlash(true);
+    const t = window.setTimeout(() => setSudoFlash(false), 480);
+    return () => window.clearTimeout(t);
+  }, [sudoViewAs]);
 
   const staffGroups = superAdmin ? superAdminNavGroups : subAdmin ? subAdminNavGroups : [];
   const participantItems = userNavBase.filter((item) => {
@@ -252,7 +266,7 @@ export function AppShell({
   return (
     <section
       id="app"
-      className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}${titleHandoff ? " shell-title-handoff" : ""}`}
+      className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}${titleHandoff ? " shell-title-handoff" : ""}${sudoFlash ? " sudo-view-flash" : ""}`}
     >
       <a className="skip-link" href="#main-content">
         跳到主要内容
@@ -273,7 +287,7 @@ export function AppShell({
         <div className="space" id="space-title">
           {spaceLabel}
         </div>
-        <nav className="nav" id="nav">
+        <NavScrollGlow>
           {showParticipantUi ? (
             <>
               <small>实验参与</small>
@@ -323,7 +337,7 @@ export function AppShell({
             </span>
             切换账号
           </button>
-        </nav>
+        </NavScrollGlow>
         {staff && onToggleDemo ? (
           <button
             className="switch preview-switch"
@@ -381,7 +395,11 @@ export function AppShell({
           </div>
           <div className="topbar-actions">
             {sudoViewAs && onSudoViewChange ? (
-              <div className="sudo-view-switch" role="group" aria-label="调试视角">
+              <div
+                className={`sudo-view-switch sudo-view-${sudoViewAs}`}
+                role="group"
+                aria-label="调试视角"
+              >
                 {(
                   [
                     ["super_admin", "总管"],
