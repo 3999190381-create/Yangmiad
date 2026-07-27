@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
-  ArrowUpRight,
   ClipboardList,
   Download,
   FileText,
@@ -102,22 +101,27 @@ const subAdminNavGroups: NavGroup[] = [
 ];
 
 const fallbackTitles: Record<View, [string, string]> = {
-  bfi: ["BFI-44 人格问卷", "完成问卷后即可解锁全部博弈实验"],
-  games: ["博弈 PK", "选择实验，观察你的合作与决策模式"],
-  rank: ["排行榜", "看看本周谁最擅长建立合作"],
-  notices: ["公告栏", "测试通告与版本更新日志"],
-  profile: ["我的账号", "查看资料并自行修改登录密码"],
-  ops: ["运营总览", "实时状态、活跃趋势与实验运行情况"],
-  users: ["参与者数据", "查看和管理注册过来的同学"],
-  experiments: ["场景管理", "开关场景、编辑文案，并实时预览参与端效果"],
-  export: ["数据导出", "按层级下载用户、问卷与博弈分析文件"],
-  accounts: ["邀请码", "创建邀请码，分给子管去拉人"],
-  invites: ["邀请码", "创建邀请码，分给子管去拉人"],
-  sub_admins: ["子管理员", "查看子管，启用或禁用"],
-  audit: ["操作记录", "后台发码、分配、启停等操作的留痕"],
-  pages: ["参与端页面", "控制用户侧菜单页显示与标题"],
-  content: ["文案与公告", "改说明文字、发公告；场景请到「场景管理」"],
+  bfi: ["BFI-44 人格问卷", "完成当前问卷"],
+  games: ["博弈 PK", "选择一个实验"],
+  rank: ["排行榜", "查看实验排名"],
+  notices: ["公告栏", "查看最新消息"],
+  profile: ["我的账号", "管理账号信息"],
+  ops: ["运营总览", "实时状态与运行态势"],
+  users: ["参与者数据", "查看参与者记录"],
+  experiments: ["场景管理", "管理实验场景"],
+  export: ["数据导出", "导出实验数据"],
+  accounts: ["邀请码", "管理邀请码"],
+  invites: ["邀请码", "管理邀请码"],
+  sub_admins: ["子管理员", "管理子管理员"],
+  audit: ["操作记录", "查看后台操作"],
+  pages: ["参与端页面", "管理页面显示"],
+  content: ["文案与公告", "管理站点内容"],
 };
+
+function shortSubtitle(configured: string | undefined, fallback: string): string {
+  const text = configured?.trim();
+  return text && text.length <= 18 ? text : fallback;
+}
 
 type Props = {
   view: View;
@@ -189,15 +193,15 @@ export function AppShell({
   let [fallbackTitle, fallbackSub] = titles;
   if (view === "ops" && subAdmin && !demoMode) {
     fallbackTitle = "团队概览";
-    fallbackSub = "只统计用你转发的邀请码注册的参与者";
+    fallbackSub = "查看团队状态";
   }
   if (view === "users" && subAdmin && !demoMode) {
     fallbackTitle = "我的参与者";
-    fallbackSub = "只能看到用你转发的邀请码注册的人";
+    fallbackSub = "查看团队参与者";
   }
   if (view === "invites" && subAdmin && !demoMode) {
     fallbackTitle = "我的邀请码";
-    fallbackSub = "复制发给同学注册；不能自己新建";
+    fallbackSub = "复制邀请码";
   }
   const title =
     showParticipantUi && pageCfg?.title
@@ -206,10 +210,8 @@ export function AppShell({
         ? fallbackTitle
         : pageCfg?.title || fallbackTitle;
   const sub = demoMode
-    ? "演示模式 · 操作可完整交互，数据不写入正式实验"
-    : showParticipantUi
-      ? pageCfg?.subtitle || fallbackSub
-      : fallbackSub;
+    ? "演示模式 · 数据不写入正式实验"
+    : shortSubtitle(pageCfg?.subtitle, fallbackSub);
 
   useEffect(() => {
     if (!showParticipantUi || !pages.length) return;
@@ -240,7 +242,10 @@ export function AppShell({
           : "参与者空间";
 
   return (
-    <section id="app" className={demoMode ? "demo-mode" : undefined}>
+    <section
+      id="app"
+      className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}`}
+    >
       <aside className="sidebar">
         <div className="brand">
           <i>YM</i>
@@ -337,7 +342,7 @@ export function AppShell({
             </small>
           </div>
           <button onClick={logout} title="切换账号" aria-label="切换账号">
-            <ArrowUpRight size={16} strokeWidth={2} aria-hidden />
+            <LogOut size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
       </aside>

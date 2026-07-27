@@ -1,4 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Swords,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { ApiError } from "../api/client";
 import {
   getOpsOverview,
@@ -14,6 +23,8 @@ import { isSuperAdmin } from "../lib/roles";
 
 const POLL_MS = 12_000;
 
+type IconType = ComponentType<{ className?: string; strokeWidth?: number; size?: number }>;
+
 function formatTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "--:--";
@@ -22,15 +33,50 @@ function formatTime(iso: string): string {
 
 function formatDelta(delta: number | null | undefined, unit = "人"): string {
   if (delta == null) return "较上一小时 —";
-  if (delta === 0) return "较上一小时 持平";
+  if (delta === 0) return "较上一小时持平";
   const sign = delta > 0 ? "+" : "";
-  return `较上一小时 ${sign}${delta} ${unit}`;
+  return `较上一小时 ${sign}${delta}${unit}`;
 }
 
 function formatWait(sec: number | null): string {
   if (sec == null) return "—";
   if (sec < 60) return `${Math.round(sec)}秒`;
   return `${Math.round(sec / 60)}分${Math.round(sec % 60)}秒`;
+}
+
+function OpsStatCard({
+  title,
+  value,
+  hint,
+  icon: Icon,
+  accent,
+  trend,
+}: {
+  title: string;
+  value: string;
+  hint: string;
+  icon: IconType;
+  accent: "violet" | "cyan" | "mint" | "amber" | "rose";
+  trend?: string;
+}) {
+  return (
+    <article className={`ops-stat ops-stat-${accent}`}>
+      <div className="ops-stat-bar" aria-hidden />
+      <div className="ops-stat-top">
+        <div>
+          <p className="ops-stat-title">{title}</p>
+          <p className="ops-stat-value">{value}</p>
+        </div>
+        <div className="ops-stat-icon">
+          <Icon size={20} strokeWidth={2} />
+        </div>
+      </div>
+      <div className="ops-stat-foot">
+        <span>{hint}</span>
+        {trend ? <em>{trend}</em> : null}
+      </div>
+    </article>
+  );
 }
 
 function ActivityChart({ points }: { points: OpsTrendPoint[] }) {
@@ -108,7 +154,7 @@ function EventCard({
   return (
     <li className={`ops-event ops-event-${event.severity}`}>
       <div className="ops-event-mark" aria-hidden>
-        !
+        <AlertTriangle size={14} strokeWidth={2.4} />
       </div>
       <div className="ops-event-body">
         <div className="ops-event-top">
@@ -172,77 +218,103 @@ export function AdminOpsPage({ onNavigate }: Props) {
     onNavigate?.(view);
   }
 
+  const statusTone =
+    status.level === "ok" ? "ok" : status.level === "critical" ? "critical" : "attention";
+
   return (
     <div className="page ops-page">
-      <section className={`ops-status card ops-status-${status.level}`}>
-        <div className="ops-status-main">
-          <span className="ops-status-badge">
-            {status.level === "ok" ? "●" : "!"} {status.label}
-          </span>
-          <h2>{status.headline}</h2>
-          <p>{status.summary}</p>
+      <header className="ops-page-head">
+        <div>
+          <h1>运营总览</h1>
+          <p>
+            {status.summary}
+            <span className="ops-page-head-meta">
+              {" "}
+              · {scope === "team" ? "团队范围" : "全平台"} · 刷新 {formatTime(updated_at)} · 采样{" "}
+              {formatTime(sampled_at)}
+            </span>
+          </p>
         </div>
-        <div className="ops-status-live">
-          <div>
-            <span>真在线</span>
-            <b>{status.online}</b>
-          </div>
-          <div>
-            <span>排队</span>
-            <b>{status.queue}</b>
-          </div>
-          <div>
-            <span>对局中</span>
-            <b>{status.playing_people}</b>
-          </div>
-        </div>
-      </section>
+        <span className={`ops-live-badge ops-live-${statusTone}`}>
+          {status.level === "ok" ? <Activity size={14} strokeWidth={2.4} /> : <AlertTriangle size={14} strokeWidth={2.4} />}
+          {status.label}
+        </span>
+      </header>
 
-      <div className="ops-meta">
-        <span>{scope === "team" ? "团队范围" : "全平台"}</span>
-        <span>页面刷新 {formatTime(updated_at)}</span>
-        <span>曲线采样 {formatTime(sampled_at)}</span>
-        <span>后端约每 15 秒采集 · 本页约 12 秒刷新</span>
+      <div className="ops-kpi-grid">
+        <OpsStatCard
+          title="当前在线"
+          value={String(kpi.online)}
+          hint="参与端心跳 · 近90秒"
+          icon={Users}
+          accent="violet"
+          trend={formatDelta(kpi.online_delta)}
+        />
+        <OpsStatCard
+          title="当前排队"
+          value={String(kpi.queue)}
+          hint="等待匹配中"
+          icon={Clock3}
+          accent="amber"
+          trend={formatDelta(kpi.queue_delta)}
+        />
+        <OpsStatCard
+          title="正在对局"
+          value={String(kpi.playing_people)}
+          hint={`${kpi.playing_matches} 场进行中`}
+          icon={Swords}
+          accent="cyan"
+          trend={formatDelta(kpi.playing_delta, "场")}
+        />
+        <OpsStatCard
+          title="今日新增"
+          value={String(kpi.today_new)}
+          hint="今日新注册参与者"
+          icon={UserPlus}
+          accent="mint"
+        />
+        <OpsStatCard
+          title="今日完成"
+          value={String(kpi.today_completed)}
+          hint="完成全部必做场景"
+          icon={CheckCircle2}
+          accent="mint"
+        />
       </div>
 
-      <div className="statgrid ops-kpi">
-        {[
-          { label: "当前在线", value: String(kpi.online), hint: formatDelta(kpi.online_delta) },
-          { label: "当前排队", value: String(kpi.queue), hint: formatDelta(kpi.queue_delta) },
-          {
-            label: "正在对局",
-            value: String(kpi.playing_people),
-            hint: `${kpi.playing_matches} 场 · ${formatDelta(kpi.playing_delta, "场")}`,
-          },
-          { label: "今日新增", value: String(kpi.today_new), hint: "今日新注册" },
-          { label: "今日完成", value: String(kpi.today_completed), hint: "完成全部必做场景" },
-        ].map((c) => (
-          <div className="stat card" key={c.label}>
-            <span>{c.label}</span>
-            <b>{c.value}</b>
-            <em>{c.hint}</em>
-          </div>
-        ))}
-      </div>
-
-      <div className="ops-row-2">
-        <section className="card ops-panel">
+      <div className="ops-row ops-row-main">
+        <section className="ops-panel ops-panel-wide">
           <div className="ops-panel-head">
-            <h3>近60分钟活跃趋势</h3>
+            <div>
+              <h2>近60分钟活跃趋势</h2>
+              <p>在线人数与进行中对局 · 后端约15秒采样</p>
+            </div>
             <div className="ops-legend">
-              <i className="online" /> 在线（心跳）
-              <i className="playing" /> 进行中对局
+              <span>
+                <i className="online" /> 在线
+              </span>
+              <span>
+                <i className="playing" /> 对局
+              </span>
             </div>
           </div>
           <ActivityChart points={trend} />
           {trend.length < 3 ? (
-            <p className="ops-hint">后端正在持续采样，无需开着本页；约数分钟后曲线更完整。</p>
+            <p className="ops-hint">曲线正在积累采样点，约数分钟后更完整。</p>
           ) : null}
         </section>
 
-        <section className="card ops-panel ops-events-panel">
+        <section className="ops-panel">
           <div className="ops-panel-head">
-            <h3>运维告警</h3>
+            <div>
+              <h2>运维告警</h2>
+              <p>超时、积压与场景异常</p>
+            </div>
+            {events.length > 0 ? (
+              <span className="ops-chip warn">{events.length} 条</span>
+            ) : (
+              <span className="ops-chip ok">正常</span>
+            )}
           </div>
           {events.length === 0 ? (
             <div className="ops-events-ok">
@@ -259,10 +331,13 @@ export function AdminOpsPage({ onNavigate }: Props) {
         </section>
       </div>
 
-      <div className="ops-row-2 ops-row-bottom">
-        <section className="card ops-panel">
+      <div className="ops-row ops-row-bottom">
+        <section className="ops-panel ops-panel-wide">
           <div className="ops-panel-head">
-            <h3>场景运行健康</h3>
+            <div>
+              <h2>场景运行健康</h2>
+              <p>开放状态 · 完成率 · 等待与超时</p>
+            </div>
             {superAdmin && scenes.some((s) => s.health !== "good") ? (
               <button type="button" className="ops-link-btn" onClick={() => go("experiments")}>
                 去调整场景 →
@@ -283,14 +358,17 @@ export function AdminOpsPage({ onNavigate }: Props) {
               <AdminListStatus empty emptyText="暂无场景数据" />
             ) : (
               scenes.map((sc) => (
-                <div className={`ops-scene-row ops-scene-head-health ops-health-${sc.health}`} key={sc.scene_id}>
+                <div
+                  className={`ops-scene-row ops-scene-head-health ops-health-${sc.health}`}
+                  key={sc.scene_id}
+                >
                   <span>
                     {sc.no ? `${sc.no} ` : ""}
                     {sc.title}
                   </span>
                   <span>
                     <em className={`ops-pill health-${sc.health}`}>
-                      {sc.health === "good" ? "正常" : sc.health === "warn" ? "! 关注" : "! 异常"}
+                      {sc.health === "good" ? "正常" : sc.health === "warn" ? "关注" : "异常"}
                     </em>
                     <small className="ops-health-reason">{sc.health_reason}</small>
                   </span>
@@ -309,16 +387,18 @@ export function AdminOpsPage({ onNavigate }: Props) {
           </div>
         </section>
 
-        <section className="card ops-panel">
+        <section className="ops-panel">
           <div className="ops-panel-head">
-            <h3>实验漏斗</h3>
+            <div>
+              <h2>实验漏斗</h2>
+              <p>看参与者卡在哪一步</p>
+            </div>
           </div>
           <ul className="ops-funnel">
             {funnel.map((step) => (
               <li key={step.key} className={step.highlight_drop ? "ops-funnel-drop" : undefined}>
                 <div className="ops-funnel-label">
                   <span>
-                    {step.highlight_drop ? "! " : ""}
                     {step.label}
                     {step.highlight_drop && step.drop_from_prev != null ? (
                       <small className="ops-drop-tag">较上阶少 {step.drop_from_prev} 人</small>

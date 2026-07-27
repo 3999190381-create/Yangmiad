@@ -33,8 +33,11 @@ export function BfiPage() {
   const [qpage, setQpage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState<"saved" | "pending" | "saving" | "error">("saved");
   /** 翻页后定位到某题；null 表示不处理 */
   const pendingFocusItem = useRef<number | null>(null);
+  const pendingAnswers = useRef<Record<number, number>>({});
+  const saveTimer = useRef<number | null>(null);
   const pageTimings = useRef<Record<string, number>>({});
   const pageStartedAt = useRef(Date.now());
   const blurCount = useRef(0);
@@ -85,6 +88,45 @@ export function BfiPage() {
     };
   }, [toast, demoMode, getMyResponse]);
 
+  async function flushPendingAnswers() {
+    const entries = Object.entries(pendingAnswers.current);
+    if (!entries.length) return true;
+    pendingAnswers.current = {};
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    setSaveState("saving");
+    try {
+      const payload = entries.map(([item_no, value]) => ({ item_no: Number(item_no), value }));
+      const resp = demoMode ? await saveAnswers(payload) : await surveyApi.saveAnswers(payload);
+      setMine(resp);
+      setSaveState("saved");
+      return true;
+    } catch {
+      for (const [itemNo, value] of entries) pendingAnswers.current[Number(itemNo)] = value;
+      setSaveState("error");
+      return false;
+    }
+  }
+
+  // flushPendingAnswers is intentionally kept out of the dependency list: it is an imperative
+  // event handler and including it would recreate the beforeunload listener on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const flush = () => void flushPendingAnswers();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      void flushPendingAnswers();
+    };
+  }, [demoMode]);
+
   const answered = Object.keys(answers).length;
   const progress = Math.round((answered / 44) * 100);
   const start = (qpage - 1) * PAGE_SIZE;
@@ -117,16 +159,12 @@ export function BfiPage() {
     goPage(targetPage, { skipCheck: true, focusItemNo: first.item_no });
   }
 
-  async function onAnswer(itemNo: number, value: number) {
+  function onAnswer(itemNo: number, value: number) {
     setAnswers((prev) => ({ ...prev, [itemNo]: value }));
-    try {
-      const resp = demoMode
-        ? await saveAnswers([{ item_no: itemNo, value }])
-        : await surveyApi.saveAnswers([{ item_no: itemNo, value }]);
-      setMine(resp);
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : "保存失败");
-    }
+    pendingAnswers.current[itemNo] = value;
+    setSaveState("pending");
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void flushPendingAnswers(), 700);
   }
 
   function goPage(next: number, opts?: { skipCheck?: boolean; focusItemNo?: number }) {
@@ -173,6 +211,10 @@ export function BfiPage() {
       return;
     }
     recordCurrentPageTime();
+    if (!(await flushPendingAnswers())) {
+      toast("答案暂未保存，请点击重试后再提交");
+      return;
+    }
     const qualityChecks = instrument?.quality_checks ?? [];
     const missingCheck = qualityChecks.find((check) => !attentionAnswers[check.check_id]);
     if (missingCheck) {
@@ -192,9 +234,7 @@ export function BfiPage() {
       return;
     }
     const confirmed = window.confirm(
-      demoMode
-        ? "演示提交仅保存在临时环境，不会写入正式实验数据，也不会进入导出。可随时重置后重做。\n\n确定提交演示问卷吗？"
-        : "人格问卷正式提交后只有一次机会，不能自行修改或重做。请确认你已认真、如实完成全部题目。\n\n确定正式提交吗？",
+      `${demoMode ? "演示问卷" : "正式问卷"}提交前确认：\n✓ 44 道题已完成\n✓ 作答确认已完成\n✓ 作答质量确认已完成\n\n${demoMode ? "演示数据不会写入正式实验。" : "正式提交后不能自行修改或重做。"}\n\n确定提交吗？`,
     );
     if (!confirmed) return;
     setBusy(true);
@@ -327,6 +367,21 @@ export function BfiPage() {
 
     return (
       <div className="page theory-page">
+        <section className="task-entry card" aria-label="实验进度">
+          <div className="task-entry-head">
+            <div>
+              <div className="eyebrow">实验流程</div>
+              <h2>{answered ? "继续完成你的实验" : "从这里开始"}</h2>
+            </div>
+            <span className="task-time">约 6–8 分钟</span>
+          </div>
+          <ol className="task-steps">
+            <li className="current"><b>1</b><span>人格问卷<small>{answered ? `已完成 ${answered}/44 题` : "当前步骤"}</small></span></li>
+            <li><b>2</b><span>规则检查<small>完成问卷后进行</small></span></li>
+            <li><b>3</b><span>博弈实验<small>完成检查后解锁</small></span></li>
+            <li><b>4</b><span>查看结果<small>实验结束后查看</small></span></li>
+          </ol>
+        </section>
         {announcement?.body?.trim() && (
           <div className="alert" style={{ marginBottom: 16 }}>
             <i>!</i>
@@ -425,7 +480,20 @@ export function BfiPage() {
             <div className="eyebrow">BFI-44 · 人格问卷</div>
             <h2>{surveyHero?.title || "请判断以下描述与你的符合程度"}</h2>
           </div>
-          <span className="bfi-autosave">自动保存</span>
+          <span className={`bfi-autosave save-${saveState}`} role="status">
+            {saveState === "saving"
+              ? "正在保存…"
+              : saveState === "pending"
+                ? "待保存"
+                : saveState === "error"
+                  ? "保存失败"
+                  : "已自动保存"}
+            {saveState === "error" ? (
+              <button type="button" onClick={() => void flushPendingAnswers()}>
+                重试
+              </button>
+            ) : null}
+          </span>
         </div>
         <div className="bfi-toolbar-meta">
           <span>
@@ -503,7 +571,7 @@ export function BfiPage() {
             ) : null}
 
             {qpage === 4 ? (
-              <div className="quality-check-block" data-diligence-check>
+              <div className="quality-check-block quality-check-separate" data-diligence-check>
                 <div className="quality-check-heading">
                   <b>作答质量确认</b>
                   <span>以下内容不计入人格得分，仅用于数据质量复核。</span>
