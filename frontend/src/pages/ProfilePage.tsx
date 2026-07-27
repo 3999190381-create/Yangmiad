@@ -53,7 +53,7 @@ export function ProfilePage() {
       <section className="hero card">
         <div>
           <div className="eyebrow">我的账号</div>
-          <h2>我的账号</h2>
+          <h2 className="shell-title-dup">我的账号</h2>
           <p>查看基本信息，并在需要时自行修改登录密码。</p>
         </div>
         <button className="secondary" type="button" onClick={switchAccount}>

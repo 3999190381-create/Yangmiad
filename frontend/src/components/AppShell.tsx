@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { getPublicAppVersion } from "../api/admin";
 import { useAuth } from "../context/AuthContext";
+import { useTitleHandoff } from "../hooks/useTitleHandoff";
 import { useSitePages } from "../hooks/useSite";
 import { isStaff, isSubAdmin, isSuperAdmin, type SudoViewAs } from "../lib/roles";
 import { AnnouncementBell } from "./AnnouncementBell";
@@ -241,14 +243,28 @@ export function AppShell({
           ? "子管后台"
           : "参与者空间";
 
+  /** 全站壳层：正文大标题滚动挪进顶栏 */
+  const titleHandoff = true;
+  const placeholderRef = useRef<HTMLHeadingElement | null>(null);
+  const flyerRef = useRef<HTMLHeadingElement | null>(null);
+  useTitleHandoff(titleHandoff, { placeholderRef, flyerRef }, `${view}:${title}`);
+
   return (
     <section
       id="app"
-      className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}`}
+      className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}${titleHandoff ? " shell-title-handoff" : ""}`}
     >
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
+      {titleHandoff
+        ? createPortal(
+            <h1 ref={flyerRef} className="shell-title-flyer" aria-hidden>
+              {title}
+            </h1>,
+            document.body,
+          )
+        : null}
       <aside className="sidebar">
         <div className="brand">
           <i>YM</i>
@@ -350,14 +366,18 @@ export function AppShell({
         </div>
       </aside>
       <main className="main" id="main-content">
-        <header className="topbar">
-          <div>
+        <header className={`topbar${titleHandoff ? " topbar--handoff" : ""}`}>
+          <div className="topbar-text">
             <div className="crumb">
               YANGMIND LAB <em>/</em>{" "}
               <span id="crumb-role">{spaceLabel}</span>
             </div>
-            <h1 id="page-title">{title}</h1>
-            <p id="page-sub">{sub}</p>
+            <div className="topbar-title-slot">
+              <h1 id="page-title" data-title-handoff-target={titleHandoff ? "" : undefined}>
+                {title}
+              </h1>
+              <p id="page-sub">{sub}</p>
+            </div>
           </div>
           <div className="topbar-actions">
             {sudoViewAs && onSudoViewChange ? (
@@ -409,6 +429,13 @@ export function AppShell({
           </div>
         </header>
         <div className="content" id="content">
+          {titleHandoff ? (
+            <div className="shell-page-head">
+              <h1 ref={placeholderRef} className="shell-page-title-slot" aria-hidden>
+                {title}
+              </h1>
+            </div>
+          ) : null}
           {children}
         </div>
       </main>

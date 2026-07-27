@@ -421,7 +421,7 @@ export function AdminContentPage() {
       <section className="hero card">
         <div>
           <div className="eyebrow">内容管理</div>
-          <h2>内容管理</h2>
+          <h2 className="shell-title-dup">内容管理</h2>
           <p>发布测试通告与更新日志，并编辑问卷说明、大厅等平台文案。场景文案请到「场景管理」。</p>
         </div>
       </section>

@@ -15,7 +15,6 @@ from app.models.game import Experiment, ExperimentScene, GameComprehension, Game
 from app.models.match import PvpMatch, PvpRound
 from app.models.survey import SurveyResponse
 from app.models.user import User
-from app.services.experiment_progress import personality_feedback_unlocked
 from app.services.ops_sampler import (
     TIMEOUT_ALERT_RATE,
     TIMEOUT_CRITICAL_RATE,
@@ -25,7 +24,7 @@ from app.services.ops_sampler import (
     get_trend_points,
     sync_alert_store,
 )
-from app.services.presence import count_online, online_user_ids
+from app.services.presence import count_online
 from app.services.rbac_scope import participant_query_for_staff
 
 WAIT_WARN_SECONDS = WAIT_ALERT_MINUTES * 60
@@ -191,12 +190,38 @@ def _funnel(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
             )
         matched = int(q_match.scalar() or 0)
 
-        users_q = db.query(User).filter(User.role == ROLE_PARTICIPANT, User.is_debug.is_(False))
-        if ids is not None:
-            users_q = users_q.filter(User.id.in_(ids)) if ids else users_q.filter(False)
-        for u in users_q.all():
-            if personality_feedback_unlocked(db, u.id):
-                all_done += 1
+        # 批量统计「完成全部必做场景」，避免对每位用户单独查库
+        required_set = {
+            sid
+            for (sid,) in db.query(ExperimentScene.id)
+            .filter(
+                ExperimentScene.experiment_id == experiment.id,
+                ExperimentScene.enabled.is_(True),
+                ExperimentScene.required.is_(True),
+            )
+            .all()
+        }
+        if required_set:
+            by_user: dict[int, set[int]] = defaultdict(set)
+            q_fin = (
+                db.query(GameSession.user_id, GameSession.scene_id)
+                .join(User, User.id == GameSession.user_id)
+                .filter(
+                    User.role == ROLE_PARTICIPANT,
+                    User.is_debug.is_(False),
+                    GameSession.experiment_id == experiment.id,
+                    GameSession.mode == "matched",
+                    GameSession.status == "finished",
+                    GameSession.scene_id.in_(required_set),
+                )
+            )
+            if ids is not None:
+                q_fin = (
+                    q_fin.filter(GameSession.user_id.in_(ids)) if ids else q_fin.filter(False)
+                )
+            for uid, scene_id in q_fin.all():
+                by_user[uid].add(scene_id)
+            all_done = sum(1 for scenes in by_user.values() if required_set.issubset(scenes))
 
     steps = [
         ("注册", registered),
@@ -255,83 +280,97 @@ def _scene_stats(db: Session, ids: set[int] | None) -> list[dict[str, Any]]:
         .order_by(ExperimentScene.sort_order, ExperimentScene.id)
         .all()
     )
-    rows = []
+    if not scenes:
+        return []
+
+    scene_ids = [s.id for s in scenes]
     now = _now()
+
+    part_q = (
+        db.query(GameSession.scene_id, func.count(func.distinct(GameSession.user_id)))
+        .join(User, User.id == GameSession.user_id)
+        .filter(
+            GameSession.scene_id.in_(scene_ids),
+            GameSession.mode == "matched",
+            User.role == ROLE_PARTICIPANT,
+            User.is_debug.is_(False),
+        )
+    )
+    if ids is not None:
+        part_q = part_q.filter(GameSession.user_id.in_(ids)) if ids else part_q.filter(False)
+    participants_map = {
+        sid: int(n) for sid, n in part_q.group_by(GameSession.scene_id).all()
+    }
+
+    fin_q = (
+        db.query(GameSession.scene_id, func.count(func.distinct(GameSession.user_id)))
+        .join(User, User.id == GameSession.user_id)
+        .filter(
+            GameSession.scene_id.in_(scene_ids),
+            GameSession.mode == "matched",
+            GameSession.status == "finished",
+            User.role == ROLE_PARTICIPANT,
+            User.is_debug.is_(False),
+        )
+    )
+    if ids is not None:
+        fin_q = fin_q.filter(GameSession.user_id.in_(ids)) if ids else fin_q.filter(False)
+    finished_map = {sid: int(n) for sid, n in fin_q.group_by(GameSession.scene_id).all()}
+
+    total_by_scene = {
+        sid: int(n)
+        for sid, n in (
+            db.query(PvpMatch.scene_id, func.count(PvpRound.id))
+            .join(PvpRound, PvpRound.match_id == PvpMatch.id)
+            .filter(
+                PvpMatch.scene_id.in_(scene_ids),
+                PvpMatch.status.in_(("playing", "finished")),
+                PvpRound.status == "resolved",
+            )
+            .group_by(PvpMatch.scene_id)
+            .all()
+        )
+    }
+    timed_by_scene = {
+        sid: int(n)
+        for sid, n in (
+            db.query(PvpMatch.scene_id, func.count(PvpRound.id))
+            .join(PvpRound, PvpRound.match_id == PvpMatch.id)
+            .filter(
+                PvpMatch.scene_id.in_(scene_ids),
+                PvpMatch.status.in_(("playing", "finished")),
+                PvpRound.status == "resolved",
+                or_(PvpRound.a_timed_out.is_(True), PvpRound.b_timed_out.is_(True)),
+            )
+            .group_by(PvpMatch.scene_id)
+            .all()
+        )
+    }
+
+    wait_ages: dict[int, list[float]] = defaultdict(list)
+    for m in db.query(PvpMatch).filter(
+        PvpMatch.scene_id.in_(scene_ids),
+        PvpMatch.status == "waiting",
+    ).all():
+        if ids is not None and m.user_a_id not in ids:
+            continue
+        if m.created_at:
+            created = m.created_at
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=UTC)
+            wait_ages[m.scene_id].append((now - created).total_seconds())
+
+    rows = []
     for scene in scenes:
-        q_part = (
-            db.query(func.count(func.distinct(GameSession.user_id)))
-            .join(User, User.id == GameSession.user_id)
-            .filter(
-                GameSession.scene_id == scene.id,
-                GameSession.mode == "matched",
-                User.role == ROLE_PARTICIPANT,
-                User.is_debug.is_(False),
-            )
-        )
-        if ids is not None:
-            q_part = (
-                q_part.filter(GameSession.user_id.in_(ids)) if ids else q_part.filter(False)
-            )
-        participants = int(q_part.scalar() or 0)
-
-        q_fin = (
-            db.query(func.count(func.distinct(GameSession.user_id)))
-            .join(User, User.id == GameSession.user_id)
-            .filter(
-                GameSession.scene_id == scene.id,
-                GameSession.mode == "matched",
-                GameSession.status == "finished",
-                User.role == ROLE_PARTICIPANT,
-                User.is_debug.is_(False),
-            )
-        )
-        if ids is not None:
-            q_fin = q_fin.filter(GameSession.user_id.in_(ids)) if ids else q_fin.filter(False)
-        finished = int(q_fin.scalar() or 0)
+        participants = participants_map.get(scene.id, 0)
+        finished = finished_map.get(scene.id, 0)
         completion = round(finished / participants * 100, 1) if participants else 0.0
-
-        match_ids = [
-            mid
-            for (mid,) in db.query(PvpMatch.id)
-            .filter(PvpMatch.scene_id == scene.id, PvpMatch.status.in_(("playing", "finished")))
-            .all()
-        ]
-        timeout_rate = None
-        if match_ids:
-            total_rounds = (
-                db.query(func.count(PvpRound.id))
-                .filter(PvpRound.match_id.in_(match_ids), PvpRound.status == "resolved")
-                .scalar()
-                or 0
-            )
-            timed = (
-                db.query(func.count(PvpRound.id))
-                .filter(
-                    PvpRound.match_id.in_(match_ids),
-                    PvpRound.status == "resolved",
-                    or_(PvpRound.a_timed_out.is_(True), PvpRound.b_timed_out.is_(True)),
-                )
-                .scalar()
-                or 0
-            )
-            if total_rounds:
-                timeout_rate = round(timed / total_rounds * 100, 1)
-
-        waiting_ages = []
-        for m in (
-            db.query(PvpMatch)
-            .filter(PvpMatch.scene_id == scene.id, PvpMatch.status == "waiting")
-            .all()
-        ):
-            if ids is not None and m.user_a_id not in ids:
-                continue
-            if m.created_at:
-                created = m.created_at
-                if created.tzinfo is None:
-                    created = created.replace(tzinfo=UTC)
-                waiting_ages.append((now - created).total_seconds())
-        avg_wait_sec = round(sum(waiting_ages) / len(waiting_ages), 1) if waiting_ages else None
-
+        total_rounds = total_by_scene.get(scene.id, 0)
+        timeout_rate = (
+            round(timed_by_scene.get(scene.id, 0) / total_rounds * 100, 1) if total_rounds else None
+        )
+        ages = wait_ages.get(scene.id) or []
+        avg_wait_sec = round(sum(ages) / len(ages), 1) if ages else None
         row = {
             "scene_id": scene.id,
             "scene_key": scene.scene_key,
@@ -381,8 +420,6 @@ def build_ops_dashboard(db: Session, staff: User) -> dict[str, Any]:
     day_start = _day_start(now)
 
     online = count_online(db, ids)
-    # 确保 presence 查询已执行（副作用无）
-    _ = online_user_ids(db, ids)
 
     if ids is not None:
         if not ids:

@@ -350,7 +350,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
       <section className="hero card">
         <div>
           <div className="eyebrow">实验运营</div>
-          <h2>场景管理</h2>
+          <h2 className="shell-title-dup">场景管理</h2>
           <p>
             在同一处开关场景、编辑文案，并用右侧实时预览确认参与端看到的内容。完整走流程仍可用顶栏「演示模式」。
           </p>

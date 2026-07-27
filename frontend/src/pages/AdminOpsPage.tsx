@@ -205,7 +205,7 @@ export function AdminOpsPage({ onNavigate }: Props) {
 
   if (!ready || !data) {
     return (
-      <div className="page">
+      <div className="page ops-page">
         <AdminListStatus loading page message={loading ? "正在加载运营总览…" : "暂无数据"} />
       </div>
     );
@@ -224,9 +224,8 @@ export function AdminOpsPage({ onNavigate }: Props) {
   return (
     <div className="page ops-page">
       <header className="ops-page-head">
-        <div>
-          <h1>运营总览</h1>
-          <p>
+        <div className="ops-page-head-main">
+          <p className="ops-page-desc">
             {status.summary}
             <span className="ops-page-head-meta">
               {" "}
@@ -236,7 +235,11 @@ export function AdminOpsPage({ onNavigate }: Props) {
           </p>
         </div>
         <span className={`ops-live-badge ops-live-${statusTone}`}>
-          {status.level === "ok" ? <Activity size={14} strokeWidth={2.4} /> : <AlertTriangle size={14} strokeWidth={2.4} />}
+          {status.level === "ok" ? (
+            <Activity size={14} strokeWidth={2.4} />
+          ) : (
+            <AlertTriangle size={14} strokeWidth={2.4} />
+          )}
           {status.label}
         </span>
       </header>
