@@ -151,10 +151,12 @@ export function AuthPage() {
                 昵称 / 邮箱
                 <input
                   type="text"
+                  name="login-identifier"
                   placeholder="昵称或注册邮箱"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="username"
+                  spellCheck={false}
                 />
               </label>
               <label className="field">
@@ -162,6 +164,7 @@ export function AuthPage() {
                 <span className="password-field">
                   <input
                     type={passwordType}
+                    name="login-password"
                     placeholder="请输入密码"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -212,6 +215,7 @@ export function AuthPage() {
               <label className="field">
                 昵称
                 <input
+                  name="nickname"
                   placeholder="唯一昵称，可用于登录"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
@@ -222,10 +226,12 @@ export function AuthPage() {
                 邮箱
                 <input
                   type="email"
+                  name="register-email"
                   placeholder="请输入邮箱"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="username"
+                  spellCheck={false}
                 />
               </label>
               <label className="field">
@@ -233,6 +239,7 @@ export function AuthPage() {
                 <span className="password-field">
                   <input
                     type={passwordType}
+                    name="register-password"
                     placeholder="请输入密码"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -254,10 +261,13 @@ export function AuthPage() {
               <label className="field">
                 邀请码（必填）
                 <input
+                  name="invite-code"
                   placeholder="请向管理员索取邀请码"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
                   required
+                  autoComplete="off"
+                  spellCheck={false}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") submit("register");
                   }}

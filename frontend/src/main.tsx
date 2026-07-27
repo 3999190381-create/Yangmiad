@@ -6,6 +6,8 @@ import { DemoProvider } from "./context/DemoContext";
 import { SudoViewProvider } from "./context/SudoViewContext";
 import { ToastProvider } from "./context/ToastContext";
 import "./styles.css";
+import "./editorial-theme.css";
+import "./tech-theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

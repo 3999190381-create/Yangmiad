@@ -1,0 +1,711 @@
+/*
+ * YangMind · Luminous Research Interface
+ * A light behavioral-science workspace with a restrained technical shell.
+ * No copied assets, decorative grids or gradients.
+ */
+
+:root {
+  --tech-canvas: #f3f6fa;
+  --tech-paper: #ffffff;
+  --tech-paper-soft: #f8fafc;
+  --tech-navy: #0d1a30;
+  --tech-navy-2: #172844;
+  --tech-ink: #142238;
+  --tech-body: #536278;
+  --tech-muted: #8290a3;
+  --tech-line: #d7e0ea;
+  --tech-line-strong: #b9c8d8;
+  --tech-blue: #3157d5;
+  --tech-blue-deep: #2445b7;
+  --tech-blue-pale: #edf2ff;
+  --tech-cyan: #1aa5b5;
+  --tech-cyan-deep: #137985;
+  --tech-cyan-pale: #eaf8f8;
+  --tech-violet-pale: #f1effc;
+  --tech-gold: #bd9042;
+  --tech-gold-pale: #fbf6e9;
+  --tech-danger: #bd5f6d;
+  --tech-danger-pale: #fcf0f2;
+  --tech-display: "SF Pro Display", "Helvetica Neue", "HarmonyOS Sans SC", "MiSans",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --tech-text: "SF Pro Text", "Helvetica Neue", "HarmonyOS Sans SC", "MiSans",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --tech-data: "SFMono-Regular", "Roboto Mono", Consolas, "Liberation Mono", monospace;
+  --tech-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body,
+#app {
+  color: var(--tech-ink);
+  background: var(--tech-canvas);
+  font-family: var(--tech-text);
+}
+
+.main {
+  background: var(--tech-canvas);
+}
+
+.content {
+  max-width: 1220px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.brand strong,
+.topbar h1,
+.hero h2,
+.section-head h2,
+.theory-page h2,
+.theory-page h3,
+.gamebody h3,
+.scenario-card h3,
+.dimension-card h3,
+.theory-foundation h3,
+.decision-guide h3,
+.tablehead h3,
+.notice-item h3,
+.qhead b,
+.history-title,
+.auth-card h2,
+.auth-visual h1 {
+  color: var(--tech-ink);
+  font-family: var(--tech-display);
+  font-weight: 580;
+  letter-spacing: -0.035em;
+}
+
+.topbar h1 {
+  font-size: 26px;
+  font-weight: 620;
+}
+
+.hero h2,
+.section-head h2,
+.theory-page .theory-hero h2,
+.finish h2,
+.roundtop h2,
+.profile-intro h2,
+.copy h1 {
+  font-size: clamp(29px, 3vw, 37px);
+  font-weight: 590;
+}
+
+.topbar p,
+.hero p,
+.section-head p,
+.gamebody p,
+.scenario-card p,
+.theory-page p,
+.qtext,
+.notice-body,
+.md-body {
+  color: var(--tech-body);
+}
+
+.crumb,
+.eyebrow,
+.roundbadge,
+.scenario-status,
+.notice-kind,
+.scale-badge,
+.stats,
+.history-row.head {
+  color: var(--tech-cyan-deep);
+  font-family: var(--tech-data);
+  letter-spacing: 0.06em;
+}
+
+.eyebrow::before {
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--tech-cyan);
+  box-shadow: 0 0 0 4px var(--tech-cyan-pale);
+}
+
+.crumb em {
+  color: var(--tech-cyan);
+}
+
+/* Dark technical navigation rail, light working surface */
+
+.sidebar {
+  color: #dce7f7;
+  border-color: #1e304d;
+  background: var(--tech-navy);
+}
+
+.topbar {
+  border-color: var(--tech-line);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.brand i {
+  color: #071521;
+  border: 1px solid #62d2dc;
+  border-radius: 12px;
+  background: #55c8d4;
+  box-shadow: 0 8px 20px rgba(26, 165, 181, 0.2);
+}
+
+.brand strong {
+  color: #f7fbff;
+}
+
+.space {
+  color: #aebcd0;
+  border-color: #2a3c58;
+  background: #14233d;
+}
+
+.space::before {
+  background: #55c8d4;
+  box-shadow: 0 0 0 4px rgba(85, 200, 212, 0.1);
+}
+
+.nav small {
+  color: #667b98;
+}
+
+.nav button {
+  color: #a9b9ce;
+  border-radius: 10px;
+}
+
+.nav button:hover {
+  color: #f7fbff;
+  background: #14243e;
+}
+
+.nav button.active,
+.nav button.active:hover,
+.nav button.active:focus-visible {
+  color: #fff;
+  background: var(--tech-navy-2);
+  box-shadow: inset 3px 0 0 var(--tech-cyan);
+}
+
+.nav button.active::after {
+  background: #56ced8;
+  box-shadow: 0 0 0 4px rgba(86, 206, 216, 0.1);
+}
+
+.switch,
+.preview-switch {
+  color: #b8c7da;
+  border-color: #30435e;
+  background: #13233c;
+}
+
+.switch:hover,
+.preview-switch:hover {
+  color: #fff;
+  border-color: #4e758f;
+  background: #192d48;
+}
+
+.profile {
+  border-color: #2a3b55;
+}
+
+.profile b {
+  color: #f4f8ff;
+}
+
+.profile small {
+  color: #8294ad;
+}
+
+.profile button {
+  color: #b6c5d9;
+}
+
+.avatar {
+  color: #dffcff;
+  border: 1px solid #2c8290;
+  background: #183d4b;
+}
+
+/* Technical cards without darkening the research content */
+
+.card,
+.hero,
+.question-card,
+.game,
+.scenario-card,
+.round-card,
+.history-card,
+.profile-modal,
+.ann-panel,
+.auth-card {
+  color: var(--tech-ink);
+  border: 1px solid var(--tech-line);
+  border-radius: 14px;
+  background: var(--tech-paper);
+  box-shadow: 0 10px 28px rgba(23, 46, 77, 0.055);
+}
+
+.hero {
+  min-height: 174px;
+  border-color: #cfdae6;
+}
+
+.hero::after {
+  top: -54px;
+  right: -38px;
+  width: 160px;
+  height: 160px;
+  border: 1px solid #a9c8df;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow:
+    0 0 0 18px var(--tech-blue-pale),
+    0 0 0 19px #dae5f2;
+}
+
+.hero:hover::after {
+  border-radius: 50%;
+  transform: translate(-10px, 8px) scale(1.04);
+}
+
+.game:hover,
+.scenario-card:hover,
+.dimension-card:hover,
+.stat:hover,
+.setting:hover,
+.manage-item:hover,
+.notice-item:hover {
+  border-color: #a8c7d8;
+  box-shadow: 0 18px 40px rgba(31, 72, 106, 0.11);
+}
+
+.primary,
+.primary:hover {
+  color: #fff;
+  border-color: var(--tech-blue);
+  border-radius: 10px;
+  background: var(--tech-blue);
+  box-shadow: 0 8px 18px rgba(49, 87, 213, 0.17);
+}
+
+.primary:hover {
+  border-color: var(--tech-blue-deep);
+  background: var(--tech-blue-deep);
+  box-shadow: 0 12px 24px rgba(49, 87, 213, 0.24);
+}
+
+.secondary,
+.backbtn {
+  color: var(--tech-ink);
+  border-color: var(--tech-line-strong);
+  border-radius: 10px;
+  background: var(--tech-paper);
+}
+
+.secondary:hover,
+.backbtn:hover {
+  color: var(--tech-blue-deep);
+  border-color: #9fb4d5;
+  background: var(--tech-blue-pale);
+}
+
+.primary:disabled,
+.scenario-card .primary:disabled {
+  color: #8e9bac;
+  border-color: #dde4ec;
+  background: #edf1f5;
+  box-shadow: none;
+}
+
+.quality,
+.theory-note,
+.completion-banner,
+.last-result,
+.quality-check-block {
+  color: #1d6570;
+  border-color: #bae1e4;
+  border-left-color: var(--tech-cyan);
+  border-radius: 12px;
+  background: var(--tech-cyan-pale);
+}
+
+.quality i {
+  color: #fff;
+  background: var(--tech-cyan-deep);
+}
+
+.alert {
+  color: #765c2d;
+  border-color: #e8d8b5;
+  border-left-color: var(--tech-gold);
+  border-radius: 12px;
+  background: var(--tech-gold-pale);
+}
+
+.alert i {
+  color: #fff;
+  background: var(--tech-gold);
+}
+
+.ring {
+  color: var(--tech-ink);
+  border-color: var(--tech-cyan);
+  background: var(--tech-paper);
+  box-shadow: 0 0 0 8px var(--tech-cyan-pale);
+}
+
+.hero:hover .ring {
+  box-shadow: 0 0 0 12px var(--tech-cyan-pale);
+}
+
+/* Questionnaire as an instrument panel */
+
+.qhead {
+  background: var(--tech-paper);
+}
+
+.qhead::after {
+  color: var(--tech-body);
+  border-color: var(--tech-line);
+  border-left-color: var(--tech-blue);
+  border-radius: 9px;
+  background: var(--tech-paper-soft);
+}
+
+.qhead span {
+  color: var(--tech-blue);
+}
+
+.qrow {
+  border-bottom-color: #e6ecf2;
+  background: var(--tech-paper);
+}
+
+.qrow::before {
+  background: var(--tech-cyan);
+}
+
+.qrow:hover {
+  background: #f9fbfd;
+}
+
+.qtext b,
+.qrow.answered .qtext b {
+  color: var(--tech-ink);
+  border-color: #d6e0ea;
+  border-radius: 7px;
+  background: var(--tech-paper-soft);
+}
+
+.qrow.answered .qtext b {
+  color: #fff;
+  border-color: var(--tech-blue);
+  background: var(--tech-blue);
+}
+
+.scale label.picked {
+  color: var(--tech-cyan-deep);
+}
+
+.scale label:hover i {
+  border-color: var(--tech-cyan);
+}
+
+.scale input:checked + i {
+  border-color: var(--tech-cyan-deep);
+  background: var(--tech-cyan);
+  box-shadow:
+    inset 0 0 0 5px #fff,
+    0 0 0 4px var(--tech-cyan-pale);
+}
+
+.qfoot {
+  border-color: var(--tech-line);
+  background: var(--tech-paper-soft);
+}
+
+.pages button.active {
+  border-color: var(--tech-blue);
+  background: var(--tech-blue);
+}
+
+/* Games and experimental state */
+
+.art.prison {
+  color: var(--tech-ink);
+  background: var(--tech-blue-pale);
+}
+
+.art.prison .bars i {
+  background: #8ca8c3;
+}
+
+.game:hover .art.prison .bars i:nth-child(odd) {
+  background: var(--tech-blue);
+}
+
+.art.stag {
+  color: var(--tech-ink);
+  background: var(--tech-cyan-pale);
+}
+
+.gamebody > span,
+.scenario-card > span,
+.completion-banner span,
+.completion-banner > strong {
+  color: var(--tech-blue);
+}
+
+.stats span:nth-child(1),
+.stats span:nth-child(2),
+.stats span:nth-child(3),
+.scenario-meta span:nth-child(1),
+.scenario-meta span:nth-child(2),
+.scenario-meta span:nth-child(3),
+.scenario-status,
+.roundbadge,
+.badge,
+.notice-kind,
+.scale-badge,
+.choice-btn em {
+  color: #58687c;
+  border-color: var(--tech-line);
+  background: var(--tech-paper-soft);
+}
+
+.choice-btn,
+.choice-btn:nth-child(2) {
+  color: var(--tech-ink);
+  border-color: var(--tech-line-strong);
+  border-radius: 13px;
+  background: var(--tech-paper);
+}
+
+.choice-btn:first-child:hover:not(:disabled) {
+  border-color: var(--tech-cyan);
+  background: var(--tech-cyan-pale);
+}
+
+.choice-btn:nth-child(2):hover:not(:disabled) {
+  border-color: #8ca8d8;
+  background: var(--tech-blue-pale);
+}
+
+.roundbar i.done,
+.roundbar i.now,
+.timer-track i,
+.score-track i {
+  background: var(--tech-cyan);
+}
+
+.choice-tag,
+.choice-tag.b,
+.finish .trophy,
+.dimension-card > i,
+.manage-item > i,
+.setting > i {
+  color: #fff;
+  background: var(--tech-blue);
+}
+
+/* Admin data hierarchy */
+
+.admin-stats .stat:nth-child(1) {
+  background: var(--tech-blue-pale);
+}
+
+.admin-stats .stat:nth-child(2) {
+  background: var(--tech-cyan-pale);
+}
+
+.admin-stats .stat:nth-child(3) {
+  background: var(--tech-violet-pale);
+}
+
+.admin-stats .stat:nth-child(4) {
+  background: var(--tech-paper);
+}
+
+.tabs {
+  border-radius: 10px;
+  background: #e9eef5;
+}
+
+.tabs button {
+  color: var(--tech-muted);
+  border-radius: 8px;
+}
+
+.tabs button.active {
+  color: var(--tech-blue-deep);
+  background: var(--tech-paper);
+}
+
+.ann-panel-item.is-pinned .ann-title,
+.notice-pin,
+.md-body a,
+.password-toggle {
+  color: var(--tech-blue);
+}
+
+.md-body blockquote {
+  border-left-color: var(--tech-cyan);
+}
+
+.field input,
+.field textarea,
+.field select,
+.search,
+.cms-form select {
+  color: var(--tech-ink);
+  border-color: var(--tech-line-strong);
+  border-radius: 10px;
+  background: var(--tech-paper);
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus,
+.search:focus {
+  border-color: var(--tech-blue);
+  box-shadow: 0 0 0 4px var(--tech-blue-pale);
+}
+
+/* The login page is the only deliberately dark presentation surface */
+
+#auth {
+  color: var(--tech-ink);
+  background: #f3f5f9;
+}
+
+.auth-visual {
+  color: #fff;
+  border-color: #1d2f4b;
+  background-color: var(--tech-navy);
+  background-image: none !important;
+}
+
+.auth-visual::after {
+  border-color: rgba(79, 196, 208, 0.2);
+  background: transparent;
+  box-shadow:
+    0 0 0 42px rgba(27, 57, 87, 0.28),
+    0 0 0 43px rgba(79, 196, 208, 0.08);
+}
+
+.auth-visual h1,
+.auth-visual .brand strong {
+  color: #f7fbff;
+}
+
+.auth-visual .eyebrow {
+  color: #62d2dc;
+}
+
+.auth-visual .copy > p,
+.auth-visual .copyright {
+  color: #93a6c0;
+}
+
+.auth-visual .signal {
+  color: #eaf5ff;
+  border-color: #29405f;
+  background: #13243d;
+  box-shadow: none;
+}
+
+.auth-visual .signal span {
+  color: #8fa2bc;
+}
+
+.auth-visual .signal .orb {
+  border-color: #276875;
+  box-shadow: inset 0 0 0 8px #102e3d;
+}
+
+.auth-visual .signal .orb::after {
+  background: #57d0db;
+  box-shadow: 0 0 0 5px rgba(87, 208, 219, 0.12);
+}
+
+.auth-panel {
+  background: #f3f5f9;
+}
+
+.auth-card {
+  border-color: #d5deea;
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.toast {
+  color: #fff;
+  border-color: var(--tech-navy);
+  background: var(--tech-navy);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.nav button:focus-visible {
+  outline-color: rgba(49, 87, 213, 0.38);
+}
+
+/* A single scan-line interaction on research hero cards */
+
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 18px;
+  bottom: 18px;
+  left: -2px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--tech-cyan);
+  opacity: 0;
+  transform: translateX(0);
+}
+
+.hero:hover::before {
+  animation: tech-scan 950ms var(--tech-ease) both;
+}
+
+@keyframes tech-scan {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  18% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(min(72vw, 920px));
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    background: var(--tech-navy);
+  }
+}
+
+@media (max-width: 720px) {
+  .hero::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero:hover::before {
+    animation: none;
+  }
+}

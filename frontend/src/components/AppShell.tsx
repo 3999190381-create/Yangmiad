@@ -246,6 +246,9 @@ export function AppShell({
       id="app"
       className={`${showParticipantUi ? "participant-shell" : "staff-shell"}${demoMode ? " demo-mode" : ""}`}
     >
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
       <aside className="sidebar">
         <div className="brand">
           <i>YM</i>
@@ -346,7 +349,7 @@ export function AppShell({
           </button>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" id="main-content">
         <header className="topbar">
           <div>
             <div className="crumb">
