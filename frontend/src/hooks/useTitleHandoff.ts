@@ -20,8 +20,17 @@ function easeSmooth(t: number) {
 function maxScrollY(): number {
   const el = document.documentElement;
   const body = document.body;
-  const scrollHeight = Math.max(el.scrollHeight, body?.scrollHeight ?? 0);
+  const scrolling = document.scrollingElement;
+  const scrollHeight = Math.max(
+    scrolling?.scrollHeight ?? 0,
+    el.scrollHeight,
+    body?.scrollHeight ?? 0,
+  );
   return Math.max(0, scrollHeight - window.innerHeight);
+}
+
+function scrollTop(): number {
+  return window.scrollY || document.scrollingElement?.scrollTop || document.documentElement.scrollTop || 0;
 }
 
 type HandoffRefs = {
@@ -51,6 +60,14 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
       app!.dataset.titleHandoff = active ? "1" : "0";
     }
 
+    function hideFlyer() {
+      const flyer = refs.flyerRef.current;
+      if (!flyer) return;
+      flyer.style.removeProperty("font-size");
+      flyer.style.removeProperty("transform");
+      delete flyer.dataset.ready;
+    }
+
     /** 在 p=0 布局下测量可滚距离，避免占位收起污染结果 */
     function remasureCapability() {
       app!.style.setProperty("--title-handoff", "0");
@@ -78,6 +95,12 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
       const target = document.querySelector<HTMLElement>("[data-title-handoff-target]");
       if (!placeholder || !flyer || !target) return;
 
+      // Short pages use the normal in-flow title. Never leave a fixed flyer visible.
+      if (frozenRange == null) {
+        hideFlyer();
+        return;
+      }
+
       const raw = progressFromScroll();
       const p = reduced ? (raw >= 0.5 ? 1 : 0) : easeSmooth(raw);
 
@@ -92,7 +115,10 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
 
       const from = placeholder.getBoundingClientRect();
       const to = target.getBoundingClientRect();
-      if (to.width < 2 && frozenRange != null) return;
+      if (to.width < 2) {
+        hideFlyer();
+        return;
+      }
 
       const left = from.left + (to.left - from.left) * p;
       const top = from.top + (to.top - from.top) * p;
@@ -131,7 +157,7 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
     /* 仅在「尚未开启交接」且停在顶部时，因内容变高再评估一次（如列表加载） */
     const ro = new ResizeObserver(() => {
       if (frozenRange != null) return;
-      if ((window.scrollY || document.documentElement.scrollTop || 0) > 4) return;
+      if (scrollTop() > 4) return;
       remasureCapability();
       onScroll();
     });
@@ -148,7 +174,11 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
       app.style.removeProperty("--title-handoff");
       app.style.removeProperty("--title-handoff-sub");
       delete app.dataset.titleHandoff;
-      if (flyerNode) delete flyerNode.dataset.ready;
+      if (flyerNode) {
+        flyerNode.style.removeProperty("font-size");
+        flyerNode.style.removeProperty("transform");
+        delete flyerNode.dataset.ready;
+      }
     };
   }, [enabled, layoutKey, refs.placeholderRef, refs.flyerRef]);
 }

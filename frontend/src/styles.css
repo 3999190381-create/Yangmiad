@@ -2309,6 +2309,9 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 #app[data-title-handoff="0"] .topbar--handoff .topbar-title-slot {
   display: none;
 }
+#app[data-title-handoff="0"] .shell-page-title-slot {
+  color: var(--ink);
+}
 .shell-title-handoff h2.shell-title-dup {
   display: none !important;
 }
