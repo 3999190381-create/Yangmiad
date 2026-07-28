@@ -122,7 +122,6 @@ yangmind/
 │   ├── tests/
 │   ├── package.json / pyproject.toml / go.mod  # 视选型而定
 │   └── README.md
-├── docker-compose.yml         # 本地 Postgres + 后端（可选）
 └── README.md                  # 总览：演示前端 / 后端开发说明
 ```
 
@@ -162,7 +161,7 @@ yangmind/
 | 数据库 | **PostgreSQL 16** | MySQL 8（次选） |
 | 鉴权 | **JWT**（Access；Refresh 可选） | Session Cookie |
 | 密码 | bcrypt / Argon2 | — |
-| 部署 | Docker Compose → 单机或云主机 | — |
+| 部署 | 云服务器进程托管 | — |
 
 选型原则：一人学习 + 正式可上线；优先可读性与 `/docs` 自测体验。不必上微服务。  
 白话说明与关卡式学习路线见 `BACKEND_LEARNING_GUIDE.md`。
@@ -573,7 +572,7 @@ survey_instruments ── survey_items
 
 ### Phase 1 — 基础设施
 
-- 创建 `backend/`、Docker Compose（Postgres）
+- 创建 `backend/` 并接入 PostgreSQL
 - 迁移脚本：§5 核心表
 - 健康检查 `GET /health`
 

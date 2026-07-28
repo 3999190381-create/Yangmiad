@@ -152,6 +152,29 @@ def ensure_survey_response_unique_index(engine) -> None:
         )
 
 
+def ensure_runtime_query_indexes(engine) -> None:
+    """Add indexes used by polling and operational queries to existing databases."""
+    statements = (
+        "CREATE INDEX IF NOT EXISTS ix_pvp_status_scene_id ON pvp_matches (status, scene_id, id)",
+        "CREATE INDEX IF NOT EXISTS ix_pvp_status_deadline ON pvp_matches (status, round_deadline)",
+        "CREATE INDEX IF NOT EXISTS ix_game_user_exp_status ON game_sessions (user_id, experiment_id, status)",
+        "CREATE INDEX IF NOT EXISTS ix_survey_user_status ON survey_responses (user_id, status)",
+        "CREATE INDEX IF NOT EXISTS ix_presence_last_seen_at ON user_presence (last_seen_at)",
+    )
+    tables = set(inspect(engine).get_table_names())
+    required_tables = (
+        "pvp_matches",
+        "pvp_matches",
+        "game_sessions",
+        "survey_responses",
+        "user_presence",
+    )
+    with engine.begin() as conn:
+        for table, statement in zip(required_tables, statements, strict=True):
+            if table in tables:
+                conn.execute(text(statement))
+
+
 def repair_pvp_timeout_choices(db: Session) -> int:
     """Repair historical mirrored rounds that represented a PvP timeout as choice B."""
     timed_out_rounds = (

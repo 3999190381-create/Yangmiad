@@ -84,7 +84,7 @@ APP_ENV=production
 SECRET_KEY=这里填至少32位随机串
 DATABASE_URL=这里粘贴Neon整段URI
 CORS_ORIGINS=https://zzming-tjufe.github.io,http://127.0.0.1:5173,http://localhost:5173
-SEED_ADMIN_PASSWORD=1234asdF
+SEED_ADMIN_PASSWORD=请设置随机强密码
 SEED_ADMIN_LOGIN=admin
 SEED_ADMIN_EMAIL=admin@yangmind.cn
 ```
@@ -213,7 +213,7 @@ npm run build
 
 若仍用直连后端：`VITE_API_BASE=http://你的公网IP:8003`，并确保安全组放行 8003。
 
-管理员：`admin` / `1234asdF`。
+管理员账号为 `admin`，密码使用服务器环境变量中的初始化值。
 
 ---
 

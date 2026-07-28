@@ -46,7 +46,7 @@ Build 一般会 `pip install -r requirements.txt`（目录已是 `backend`）。
 | `SECRET_KEY` | ≥32 位随机串 |
 | `DATABASE_URL` | Neon 的 URI（整段） |
 | `CORS_ORIGINS` | `https://zzming-tjufe.github.io,http://127.0.0.1:5173,http://localhost:5173` |
-| `SEED_ADMIN_PASSWORD` | `1234asdF` |
+| `SEED_ADMIN_PASSWORD` | 随机强密码 |
 | `SEED_ADMIN_LOGIN` | `admin` |
 | `SEED_ADMIN_EMAIL` | `admin@yangmind.cn` |
 
@@ -100,7 +100,7 @@ VITE_API_BASE=https://你的Zeabur域名
 
 适合今晚就要给别人点、电脑能一直开着。
 
-1. 本机照常：`docker compose up -d` + `uvicorn` 在 `8003`
+1. 本机配置测试数据库后，以 `uvicorn` 在 `8003` 启动 API
 2. 注册 https://www.cpolar.com （国内站，微信即可）
 3. 安装后执行：
 

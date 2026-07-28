@@ -112,11 +112,16 @@ def seed_admin_if_needed(db: Session) -> None:
     sudo_email = settings.sudo_email.lower().strip()
     admin = db.query(User).filter(User.email == email).first()
     if admin is None:
+        password = settings.seed_admin_password.strip()
+        if not password:
+            raise RuntimeError(
+                "首次创建管理员前必须设置环境变量 SEED_ADMIN_PASSWORD。"
+            )
         count = db.query(User).count()
         admin = User(
             public_id=f"U-{1001 + count}",
             email=email,
-            password_hash=hash_password(settings.seed_admin_password),
+            password_hash=hash_password(password),
             nickname=settings.seed_admin_nickname,
             role=ROLE_SUPER,
             status="active",
@@ -127,7 +132,6 @@ def seed_admin_if_needed(db: Session) -> None:
         admin.role = ROLE_SUPER
         admin.status = "active"
         admin.nickname = settings.seed_admin_nickname
-        admin.password_hash = hash_password(settings.seed_admin_password)
 
     # 其它遗留 admin 升为总管角色名统一，避免出现第二个总管：降为 participant
     # 不碰 sudo 调试号
@@ -157,11 +161,8 @@ def seed_sudo_if_needed(db: Session) -> None:
 
     password = settings.sudo_password.strip()
     if not password:
-        if settings.is_production:
-            print("[yangmind] ENABLE_SUDO=true 但未设置 SUDO_PASSWORD，跳过创建 sudo")
-            return
-        password = "sudo4689"
-        print("[yangmind] 警告: 未设置 SUDO_PASSWORD，开发环境使用默认 sudo4689")
+        print("[yangmind] ENABLE_SUDO=true 但未设置 SUDO_PASSWORD，跳过创建 sudo")
+        return
 
     email = settings.sudo_email.lower().strip()
     nickname = (settings.sudo_nickname or "sudo").strip() or "sudo"

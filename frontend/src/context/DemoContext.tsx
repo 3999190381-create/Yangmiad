@@ -9,7 +9,10 @@ type DemoContextValue = {
   exitDemo: () => void;
   resetDemo: () => Promise<void>;
   getMyResponse: () => Promise<MyResponse>;
-  saveAnswers: (answers: { item_no: number; value: number }[]) => Promise<MyResponse>;
+  saveAnswers: (
+    answers: { item_no: number; value: number }[],
+    options?: { keepalive?: boolean },
+  ) => Promise<MyResponse>;
   submitSurvey: (
     attentionAnswers: Record<string, number>,
     telemetry: {
@@ -46,10 +49,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     return api<MyResponse>("/api/v1/demo/surveys/bfi-44/my-response");
   }, []);
 
-  const saveAnswers = useCallback((answers: { item_no: number; value: number }[]) => {
+  const saveAnswers = useCallback((
+    answers: { item_no: number; value: number }[],
+    options: { keepalive?: boolean } = {},
+  ) => {
     return api<MyResponse>("/api/v1/demo/surveys/bfi-44/answers", {
       method: "PUT",
       json: { answers },
+      keepalive: options.keepalive,
     });
   }, []);
 

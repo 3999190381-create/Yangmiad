@@ -39,10 +39,14 @@ export function getMyResponse() {
   return api<MyResponse>("/api/v1/surveys/bfi-44/my-response");
 }
 
-export function saveAnswers(answers: { item_no: number; value: number }[]) {
+export function saveAnswers(
+  answers: { item_no: number; value: number }[],
+  options: { keepalive?: boolean } = {},
+) {
   return api<MyResponse>("/api/v1/surveys/bfi-44/answers", {
     method: "PUT",
     json: { answers },
+    keepalive: options.keepalive,
   });
 }
 

@@ -15,7 +15,7 @@
 
 1. 打开 https://dashboard.render.com → **New +** → **Blueprint**
 2. 连接 GitHub 仓库 `zzming-tjufe/yangmind`（或你的 fork）
-3. 按提示创建；在环境变量里为 `SEED_ADMIN_PASSWORD` 填：`1234asdF`（或你的强密码）
+3. 按提示创建；在环境变量里为 `SEED_ADMIN_PASSWORD` 设置随机强密码
 4. 等 Database + Web Service 都变绿
 5. 打开 Web 服务地址：`https://yangmind-api-xxxx.onrender.com/health`  
    应看到 `{"ok":true,...}`
@@ -54,7 +54,7 @@
 | `SECRET_KEY` | 随机长串（≥32，不要用默认开发密钥） |
 | `DATABASE_URL` | 上一步 Postgres 的连接串（`postgres://` 也可） |
 | `CORS_ORIGINS` | `https://zzming-tjufe.github.io,http://127.0.0.1:5173,http://localhost:5173` |
-| `SEED_ADMIN_PASSWORD` | `1234asdF` |
+| `SEED_ADMIN_PASSWORD` | 随机强密码 |
 | `SEED_ADMIN_LOGIN` | `admin` |
 | `SEED_ADMIN_EMAIL` | `admin@yangmind.cn` |
 
@@ -95,7 +95,7 @@ python scripts/migrate_sqlite_to_postgres.py --sqlite ./yangmind.db --postgres $
 
 强制刷新：https://zzming-tjufe.github.io/yangmind/
 
-管理员：`admin` / `1234asdF`
+管理员账号：`admin`；密码使用部署环境中的初始化值
 
 ---
 
@@ -120,8 +120,7 @@ VITE_API_BASE=http://127.0.0.1:8003
 
 ```
 # 仓库根目录
-docker compose up -d
-# backend/.env 里 DATABASE_URL 指向本地 Docker Postgres
+# backend/.env 里 DATABASE_URL 指向可用的 PostgreSQL 测试库
 ```
 
 Pages 用的是 Actions Secret，与本地 `.env` 互不覆盖。

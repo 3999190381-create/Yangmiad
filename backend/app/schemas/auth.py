@@ -11,7 +11,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     # 支持邮箱、昵称，或管理员别名 admin
     email: str = Field(min_length=1, max_length=254)
-    password: str
+    password: str = Field(min_length=1, max_length=128)
 
 
 class UserOut(BaseModel):

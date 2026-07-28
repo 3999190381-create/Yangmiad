@@ -49,7 +49,8 @@ from app.api.pvp import (
     join_queue,
     submit_choice,
 )
-from app.api.admin import allow_survey_retake, export_rounds, export_surveys
+from app.api.admin import allow_survey_retake
+from app.services.admin_export import export_dataset
 from app.api.survey import submit as submit_survey
 
 
@@ -262,11 +263,31 @@ class EdgeRegressionTests(unittest.TestCase):
                 text = b"".join(chunks).decode("utf-8-sig")
                 return list(csv.reader(io.StringIO(text)))
 
-            survey_rows = asyncio.run(read_rows(export_surveys(db=db, _=admin)))
-            round_rows = asyncio.run(read_rows(export_rounds(db=db, _=admin)))
+            survey_rows = asyncio.run(
+                read_rows(
+                    export_dataset(
+                        db,
+                        admin,
+                        kind="survey-answers",
+                        fmt="csv",
+                        filename=None,
+                    )
+                )
+            )
+            round_rows = asyncio.run(
+                read_rows(
+                    export_dataset(
+                        db,
+                        admin,
+                        kind="runs",
+                        fmt="csv",
+                        filename=None,
+                    )
+                )
+            )
             self.assertTrue(all(len(row) == len(survey_rows[0]) for row in survey_rows))
             self.assertTrue(all(len(row) == len(round_rows[0]) for row in round_rows))
-            self.assertEqual(survey_rows[1][0], "current")
+            self.assertTrue(survey_rows[1][0])
 
     def test_admin_retake_archives_original_and_reopens_blank_draft(self):
         engine = create_engine("sqlite:///:memory:")

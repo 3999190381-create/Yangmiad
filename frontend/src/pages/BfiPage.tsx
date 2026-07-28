@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import * as surveyApi from "../api/survey";
 import type { MyResponse, SurveyInstrument } from "../api/survey";
@@ -39,6 +39,7 @@ export function BfiPage() {
   const pendingFocusItem = useRef<number | null>(null);
   const pendingAnswers = useRef<Record<number, number>>({});
   const saveTimer = useRef<number | null>(null);
+  const saveInFlight = useRef<Promise<boolean> | null>(null);
   const pageTimings = useRef<Record<string, number>>({});
   const pageStartedAt = useRef(Date.now());
   const blurCount = useRef(0);
@@ -89,7 +90,8 @@ export function BfiPage() {
     };
   }, [toast, demoMode, getMyResponse]);
 
-  async function flushPendingAnswers() {
+  const flushPendingAnswers = useCallback(async (leaving = false): Promise<boolean> => {
+    if (saveInFlight.current && !leaving) await saveInFlight.current;
     const entries = Object.entries(pendingAnswers.current);
     if (!entries.length) return true;
     pendingAnswers.current = {};
@@ -98,35 +100,49 @@ export function BfiPage() {
       saveTimer.current = null;
     }
     setSaveState("saving");
-    try {
+    const request = (async () => {
       const payload = entries.map(([item_no, value]) => ({ item_no: Number(item_no), value }));
-      const resp = demoMode ? await saveAnswers(payload) : await surveyApi.saveAnswers(payload);
-      setMine(resp);
-      setSaveState("saved");
-      return true;
-    } catch {
-      for (const [itemNo, value] of entries) pendingAnswers.current[Number(itemNo)] = value;
-      setSaveState("error");
-      return false;
-    }
-  }
+      try {
+        const resp = demoMode
+          ? await saveAnswers(payload, { keepalive: true })
+          : await surveyApi.saveAnswers(payload, { keepalive: true });
+        setMine(resp);
+        setSaveState(Object.keys(pendingAnswers.current).length ? "pending" : "saved");
+        return true;
+      } catch {
+        for (const [itemNo, value] of entries) {
+          const no = Number(itemNo);
+          if (!(no in pendingAnswers.current)) pendingAnswers.current[no] = value;
+        }
+        setSaveState("error");
+        return false;
+      }
+    })();
+    saveInFlight.current = request;
+    const result = await request;
+    if (saveInFlight.current === request) saveInFlight.current = null;
+    return result;
+  }, [demoMode, saveAnswers]);
 
-  // flushPendingAnswers is intentionally kept out of the dependency list: it is an imperative
-  // event handler and including it would recreate the beforeunload listener on every render.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const flush = () => void flushPendingAnswers();
+    const flush = () => void flushPendingAnswers(true);
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!Object.keys(pendingAnswers.current).length && !saveInFlight.current) return;
+      flush();
+      event.preventDefault();
+      event.returnValue = "";
+    };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flush();
     };
-    window.addEventListener("beforeunload", flush);
+    window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      void flushPendingAnswers();
+      flush();
     };
-  }, [demoMode]);
+  }, [flushPendingAnswers]);
 
   const answered = Object.keys(answers).length;
   const progress = Math.round((answered / 44) * 100);
@@ -212,7 +228,7 @@ export function BfiPage() {
       return;
     }
     recordCurrentPageTime();
-    if (!(await flushPendingAnswers())) {
+    if (!(await flushPendingAnswers()) || !(await flushPendingAnswers())) {
       toast("答案暂未保存，请点击重试后再提交");
       return;
     }

@@ -6,24 +6,24 @@ import csv
 import io
 import json
 import re
+import tempfile
 from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi.responses import Response, StreamingResponse
-from sqlalchemy import or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.roles import is_sudo
 from app.models.game import GameComprehension, GameSession
 from app.models.match import PvpDecisionTelemetry, PvpMatch
-from app.models.survey import SurveyQualityTelemetry, SurveyResponse, SurveyRetakeArchive
-from app.models.user import User
-from app.services.stats import (
-    latest_personality,
-    survey_quality_passed_for_user,
-    survey_status_for_user,
-    user_game_stats,
+from app.models.survey import (
+    PersonalityScore,
+    SurveyQualityTelemetry,
+    SurveyResponse,
+    SurveyRetakeArchive,
 )
+from app.models.user import User
 
 ExportKind = Literal["users", "survey-answers", "survey-quality", "runs"]
 ExportFormat = Literal["csv", "json"]
@@ -104,6 +104,35 @@ def _safe_filename(name: str, fmt: ExportFormat) -> str:
     return f"{base}.{fmt}"
 
 
+def _csv_safe(value: Any) -> Any:
+    """Prevent spreadsheet programs from evaluating user-controlled cells as formulas."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+class CsvRowSink:
+    """Write rows incrementally and spill larger exports to a temporary file."""
+
+    def __init__(self, header: list[Any]) -> None:
+        self.file = tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")
+        self.file.write(b"\xef\xbb\xbf")
+        self.append(header)
+
+    def append(self, row: list[Any]) -> None:
+        buffer = io.StringIO(newline="")
+        csv.writer(buffer).writerow([_csv_safe(value) for value in row])
+        self.file.write(buffer.getvalue().encode("utf-8"))
+
+    def chunks(self, chunk_size: int = 64 * 1024):
+        self.file.seek(0)
+        try:
+            while chunk := self.file.read(chunk_size):
+                yield chunk
+        finally:
+            self.file.close()
+
+
 def _default_basename(kind: ExportKind, include_debug: bool) -> str:
     stamp = datetime.now(UTC).strftime("%Y%m%d")
     prefix = {
@@ -120,7 +149,7 @@ def file_response(
     *,
     kind: ExportKind,
     fmt: ExportFormat,
-    rows_or_records: list[list] | list[dict],
+    rows_or_records: CsvRowSink | list[dict],
     filename: str | None,
     include_debug: bool,
 ) -> Response:
@@ -130,18 +159,66 @@ def file_response(
         return Response(
             content=payload,
             media_type="application/json; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
         )
-    buf = io.StringIO()
-    buf.write("\ufeff")
-    writer = csv.writer(buf)
-    writer.writerows(rows_or_records)  # type: ignore[arg-type]
-    data = buf.getvalue().encode("utf-8")
+    if not isinstance(rows_or_records, CsvRowSink):
+        raise TypeError("CSV export requires CsvRowSink")
     return StreamingResponse(
-        io.BytesIO(data),
+        rows_or_records.chunks(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
     )
+
+
+def _latest_user_state(db: Session, user_ids: list[int]):
+    game_map = {
+        user_id: (int(score or 0), int(count or 0))
+        for user_id, score, count in (
+            db.query(
+                GameSession.user_id,
+                func.coalesce(func.sum(GameSession.my_score), 0),
+                func.count(GameSession.id),
+            )
+            .filter(GameSession.user_id.in_(user_ids), GameSession.status == "finished")
+            .group_by(GameSession.user_id)
+            .all()
+        )
+    }
+    personality_map: dict[int, PersonalityScore] = {}
+    for row in (
+        db.query(PersonalityScore)
+        .filter(PersonalityScore.user_id.in_(user_ids))
+        .order_by(PersonalityScore.id.desc())
+        .all()
+    ):
+        personality_map.setdefault(row.user_id, row)
+    response_map: dict[int, SurveyResponse] = {}
+    for row in (
+        db.query(SurveyResponse)
+        .filter(SurveyResponse.user_id.in_(user_ids))
+        .order_by(SurveyResponse.id.desc())
+        .all()
+    ):
+        current = response_map.get(row.user_id)
+        if current is None or (current.status != "submitted" and row.status == "submitted"):
+            response_map[row.user_id] = row
+    return game_map, personality_map, response_map
+
+
+def _survey_status(response: SurveyResponse | None) -> str:
+    if response is None:
+        return "未完成"
+    if response.status == "in_progress":
+        return "作答中"
+    if response.quality_passed is False:
+        return "质量未过"
+    return "已完成"
 
 
 def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
@@ -149,14 +226,18 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
     if not include_debug:
         q = q.filter(User.is_debug.is_(False))
     users = q.order_by(User.id).all()
+    game_map, personality_map, response_map = _latest_user_state(
+        db, [user.id for user in users]
+    )
 
     if fmt == "json":
         records = []
         for u in users:
-            total, sessions = user_game_stats(db, u.id)
-            p = latest_personality(db, u.id)
-            status = survey_status_for_user(db, u.id)
-            quality = survey_quality_passed_for_user(db, u.id)
+            total, sessions = game_map.get(u.id, (0, 0))
+            p = personality_map.get(u.id)
+            response = response_map.get(u.id)
+            status = _survey_status(response)
+            quality = response.quality_passed if response else None
             records.append(
                 {
                     "id": u.id,
@@ -201,12 +282,13 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         "博弈总得分",
         "注册时间",
     ]
-    rows: list[list] = [header]
+    rows = CsvRowSink(header)
     for u in users:
-        total, sessions = user_game_stats(db, u.id)
-        p = latest_personality(db, u.id)
-        status = survey_status_for_user(db, u.id)
-        quality = survey_quality_passed_for_user(db, u.id)
+        total, sessions = game_map.get(u.id, (0, 0))
+        p = personality_map.get(u.id)
+        response = response_map.get(u.id)
+        status = _survey_status(response)
+        quality = response.quality_passed if response else None
         rows.append(
             [
                 u.id,
@@ -263,9 +345,9 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
             *item_cols,
             "提交时间",
         ]
-        rows: list[list] = [header]
+        rows = CsvRowSink(header)
     else:
-        rows = []  # type: ignore[assignment]
+        rows = None
         records: list[dict] = []
 
     responses = (
@@ -274,8 +356,15 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
         .order_by(SurveyResponse.id)
         .all()
     )
+    archives = db.query(SurveyRetakeArchive).order_by(SurveyRetakeArchive.id).all()
+    related_user_ids = {response.user_id for response in responses}
+    related_user_ids.update(archive.user_id for archive in archives)
+    related_user_ids.update(archive.authorized_by_user_id for archive in archives)
+    users_by_id = {
+        user.id: user for user in db.query(User).filter(User.id.in_(related_user_ids)).all()
+    }
     for resp in responses:
-        user = db.get(User, resp.user_id)
+        user = users_by_id.get(resp.user_id)
         if user is None:
             continue
         if not include_debug and getattr(user, "is_debug", False):
@@ -302,6 +391,7 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
                 }
             )
         else:
+            assert rows is not None
             rows.append(
                 [
                     "当前正式答卷",
@@ -320,10 +410,9 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
                 ]
             )
 
-    archives = db.query(SurveyRetakeArchive).order_by(SurveyRetakeArchive.id).all()
     for archive in archives:
-        user = db.get(User, archive.user_id)
-        actor = db.get(User, archive.authorized_by_user_id)
+        user = users_by_id.get(archive.user_id)
+        actor = users_by_id.get(archive.authorized_by_user_id)
         if user is None:
             continue
         if not include_debug and getattr(user, "is_debug", False):
@@ -353,6 +442,7 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
                 }
             )
         else:
+            assert rows is not None
             rows.append(
                 [
                     "重做前归档",
@@ -512,21 +602,30 @@ def build_survey_quality_export(db: Session, *, include_debug: bool, fmt: Export
         "管理员复核状态",
         "管理员复核理由",
     ]
-    rows: list[list] = [header]
+    rows = CsvRowSink(header) if fmt == "csv" else None
     records: list[dict] = []
 
     responses = db.query(SurveyResponse).order_by(SurveyResponse.id).all()
+    archives = db.query(SurveyRetakeArchive).order_by(SurveyRetakeArchive.id).all()
+    related_user_ids = {response.user_id for response in responses}
+    related_user_ids.update(archive.user_id for archive in archives)
+    related_user_ids.update(archive.authorized_by_user_id for archive in archives)
+    users_by_id = {
+        user.id: user for user in db.query(User).filter(User.id.in_(related_user_ids)).all()
+    }
+    telemetry_by_response = {
+        row.response_id: row
+        for row in db.query(SurveyQualityTelemetry)
+        .filter(SurveyQualityTelemetry.response_id.in_([r.id for r in responses]))
+        .all()
+    }
     for resp in responses:
-        user = db.get(User, resp.user_id)
+        user = users_by_id.get(resp.user_id)
         if user is None:
             continue
         if not include_debug and getattr(user, "is_debug", False):
             continue
-        telemetry = (
-            db.query(SurveyQualityTelemetry)
-            .filter(SurveyQualityTelemetry.response_id == resp.id)
-            .first()
-        )
+        telemetry = telemetry_by_response.get(resp.id)
         csv_row, json_record = _quality_row_common(
             record_source="当前正式答卷",
             retake_no="",
@@ -542,12 +641,12 @@ def build_survey_quality_export(db: Session, *, include_debug: bool, fmt: Export
         if fmt == "json":
             records.append(json_record)
         else:
+            assert rows is not None
             rows.append(csv_row)
 
-    archives = db.query(SurveyRetakeArchive).order_by(SurveyRetakeArchive.id).all()
     for archive in archives:
-        user = db.get(User, archive.user_id)
-        actor = db.get(User, archive.authorized_by_user_id)
+        user = users_by_id.get(archive.user_id)
+        actor = users_by_id.get(archive.authorized_by_user_id)
         if user is None:
             continue
         if not include_debug and getattr(user, "is_debug", False):
@@ -572,6 +671,7 @@ def build_survey_quality_export(db: Session, *, include_debug: bool, fmt: Export
         if fmt == "json":
             records.append(json_record)
         else:
+            assert rows is not None
             rows.append(csv_row)
 
     return records if fmt == "json" else rows
@@ -609,7 +709,7 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         "轮次开始时间",
         "轮次结算时间",
     ]
-    rows: list[list] = [header]
+    rows = CsvRowSink(header) if fmt == "csv" else None
     records: list[dict] = []
 
     sessions = (
@@ -618,61 +718,94 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         .order_by(GameSession.id)
         .all()
     )
+    matches = db.query(PvpMatch).options(joinedload(PvpMatch.rounds)).all()
+    match_by_session: dict[int, PvpMatch] = {}
+    for match_row in matches:
+        if match_row.session_a_id:
+            match_by_session[match_row.session_a_id] = match_row
+        if match_row.session_b_id:
+            match_by_session[match_row.session_b_id] = match_row
+
+    related_user_ids = {session.user_id for session in sessions}
+    for match_row in matches:
+        related_user_ids.add(match_row.user_a_id)
+        if match_row.user_b_id:
+            related_user_ids.add(match_row.user_b_id)
+    users_by_id = {
+        user.id: user for user in db.query(User).filter(User.id.in_(related_user_ids)).all()
+    }
+
+    quality_by_user: dict[int, bool | None] = {}
+    quality_status_by_user: dict[int, str] = {}
+    for response in (
+        db.query(SurveyResponse)
+        .filter(SurveyResponse.user_id.in_(related_user_ids))
+        .order_by(SurveyResponse.id.desc())
+        .all()
+    ):
+        existing = quality_status_by_user.get(response.user_id)
+        if existing is None or (existing != "submitted" and response.status == "submitted"):
+            quality_status_by_user[response.user_id] = response.status
+            quality_by_user[response.user_id] = response.quality_passed
+
+    comprehension_map = {
+        (row.user_id, row.experiment_id): bool(row.passed)
+        for row in db.query(GameComprehension)
+        .filter(GameComprehension.user_id.in_(related_user_ids))
+        .all()
+    }
+    first_session_map = {
+        (user_id, experiment_id, scene_id): int(session_id)
+        for user_id, experiment_id, scene_id, session_id in (
+            db.query(
+                GameSession.user_id,
+                GameSession.experiment_id,
+                GameSession.scene_id,
+                func.min(GameSession.id),
+            )
+            .filter(GameSession.mode == "matched", GameSession.status == "finished")
+            .group_by(
+                GameSession.user_id,
+                GameSession.experiment_id,
+                GameSession.scene_id,
+            )
+            .all()
+        )
+    }
+    decision_map = {
+        (row.match_id, row.round_no, row.user_id): row.decision_ms
+        for row in db.query(PvpDecisionTelemetry)
+        .filter(PvpDecisionTelemetry.match_id.in_([match.id for match in matches]))
+        .all()
+    }
+
     for sess in sessions:
-        user = db.get(User, sess.user_id)
+        user = users_by_id.get(sess.user_id)
         if user is None:
             continue
         if not include_debug and getattr(user, "is_debug", False):
             continue
         scene_key = sess.scene.scene_key if sess.scene else ""
         rounds = sorted(sess.rounds, key=lambda r: r.round_no)
-        match = (
-            db.query(PvpMatch)
-            .options(joinedload(PvpMatch.rounds))
-            .filter(
-                or_(
-                    PvpMatch.session_a_id == sess.id,
-                    PvpMatch.session_b_id == sess.id,
-                )
-            )
-            .first()
-        )
+        match = match_by_session.get(sess.id)
         opponent_id = None
         if match is not None:
             opponent_id = (
                 match.user_b_id if match.session_a_id == sess.id else match.user_a_id
             )
-        opponent = db.get(User, opponent_id) if opponent_id else None
+        opponent = users_by_id.get(opponent_id) if opponent_id else None
         opponent_session_id = None
         if match is not None:
             opponent_session_id = (
                 match.session_b_id if match.session_a_id == sess.id else match.session_a_id
             )
-        my_quality = survey_quality_passed_for_user(db, user.id)
-        opponent_quality = (
-            survey_quality_passed_for_user(db, opponent_id) if opponent_id else None
-        )
-        my_comprehension = (
-            db.query(GameComprehension)
-            .filter(
-                GameComprehension.user_id == user.id,
-                GameComprehension.experiment_id == sess.experiment_id,
-            )
-            .first()
-        )
-        opponent_comprehension = (
-            db.query(GameComprehension)
-            .filter(
-                GameComprehension.user_id == opponent_id,
-                GameComprehension.experiment_id == sess.experiment_id,
-            )
-            .first()
+        my_quality = quality_by_user.get(user.id)
+        opponent_quality = quality_by_user.get(opponent_id) if opponent_id else None
+        my_understood = comprehension_map.get((user.id, sess.experiment_id), False)
+        opponent_understood = (
+            comprehension_map.get((opponent_id, sess.experiment_id), False)
             if opponent_id
-            else None
-        )
-        my_understood = bool(my_comprehension and my_comprehension.passed)
-        opponent_understood = bool(
-            opponent_comprehension and opponent_comprehension.passed
+            else False
         )
         pvp_rounds = {
             round_row.round_no: round_row for round_row in (match.rounds if match else [])
@@ -690,32 +823,14 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                 for row in pvp_rounds.values()
             )
         )
-        first_my_session_id = (
-            db.query(GameSession.id)
-            .filter(
-                GameSession.user_id == user.id,
-                GameSession.experiment_id == sess.experiment_id,
-                GameSession.scene_id == sess.scene_id,
-                GameSession.mode == "matched",
-                GameSession.status == "finished",
-            )
-            .order_by(GameSession.id.asc())
-            .scalar()
+        first_my_session_id = first_session_map.get(
+            (user.id, sess.experiment_id, sess.scene_id)
         )
-        first_opponent_session_id = None
-        if opponent_id:
-            first_opponent_session_id = (
-                db.query(GameSession.id)
-                .filter(
-                    GameSession.user_id == opponent_id,
-                    GameSession.experiment_id == sess.experiment_id,
-                    GameSession.scene_id == sess.scene_id,
-                    GameSession.mode == "matched",
-                    GameSession.status == "finished",
-                )
-                .order_by(GameSession.id.asc())
-                .scalar()
-            )
+        first_opponent_session_id = (
+            first_session_map.get((opponent_id, sess.experiment_id, sess.scene_id))
+            if opponent_id
+            else None
+        )
         first_completed_for_both = bool(
             match is not None
             and sess.id == first_my_session_id
@@ -783,6 +898,7 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                     }
                 )
             else:
+                assert rows is not None
                 rows.append(
                     [
                         user.public_id,
@@ -839,25 +955,11 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
             my_decision_ms = ""
             opponent_decision_ms = ""
             if match is not None and opponent_id is not None:
-                my_decision_ms = (
-                    db.query(PvpDecisionTelemetry.decision_ms)
-                    .filter(
-                        PvpDecisionTelemetry.match_id == match.id,
-                        PvpDecisionTelemetry.round_no == r.round_no,
-                        PvpDecisionTelemetry.user_id == sess.user_id,
-                    )
-                    .scalar()
-                    or ""
+                my_decision_ms = decision_map.get(
+                    (match.id, r.round_no, sess.user_id), ""
                 )
-                opponent_decision_ms = (
-                    db.query(PvpDecisionTelemetry.decision_ms)
-                    .filter(
-                        PvpDecisionTelemetry.match_id == match.id,
-                        PvpDecisionTelemetry.round_no == r.round_no,
-                        PvpDecisionTelemetry.user_id == opponent_id,
-                    )
-                    .scalar()
-                    or ""
+                opponent_decision_ms = decision_map.get(
+                    (match.id, r.round_no, opponent_id), ""
                 )
             append_round(
                 round_no=r.round_no,

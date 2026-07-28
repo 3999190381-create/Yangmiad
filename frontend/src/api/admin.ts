@@ -574,7 +574,7 @@ export async function downloadAdminExport(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   const disposition = res.headers.get("Content-Disposition") || "";
-  const match = disposition.match(/filename=\"?([^\";]+)\"?/);
+  const match = disposition.match(/filename="?([^";]+)"?/);
   a.href = url;
   a.download = match?.[1] || `${filename || kind}.${format}`;
   a.style.display = "none";

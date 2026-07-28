@@ -216,6 +216,12 @@ h6,
   cursor: grab;
 }
 
+.nav-scroll-rail:focus-visible {
+  outline: 2px solid #56ced8;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
 .nav-scroll-glow {
   position: absolute;
   top: 0;
@@ -510,67 +516,6 @@ h6,
   box-shadow: 0 0 0 12px var(--tech-cyan-pale);
 }
 
-/* Questionnaire as an instrument panel */
-
-.qhead {
-  background: var(--tech-paper);
-}
-
-.qhead::after {
-  color: var(--tech-body);
-  border-color: var(--tech-line);
-  border-left-color: var(--tech-blue);
-  border-radius: 9px;
-  background: var(--tech-paper-soft);
-}
-
-.qhead span {
-  color: var(--tech-blue);
-}
-
-.qrow {
-  border-bottom-color: #e6ecf2;
-  background: var(--tech-paper);
-}
-
-.qrow::before {
-  background: var(--tech-cyan);
-}
-
-.qrow:hover {
-  background: #f9fbfd;
-}
-
-.qtext b,
-.qrow.answered .qtext b {
-  color: var(--tech-ink);
-  border-color: #d6e0ea;
-  border-radius: 7px;
-  background: var(--tech-paper-soft);
-}
-
-.qrow.answered .qtext b {
-  color: #fff;
-  border-color: var(--tech-blue);
-  background: var(--tech-blue);
-}
-
-.scale label.picked {
-  color: var(--tech-cyan-deep);
-}
-
-.scale label:hover i {
-  border-color: var(--tech-cyan);
-}
-
-.scale input:checked + i {
-  border-color: var(--tech-cyan-deep);
-  background: var(--tech-cyan);
-  box-shadow:
-    inset 0 0 0 5px #fff,
-    0 0 0 4px var(--tech-cyan-pale);
-}
-
 .qfoot {
   border-color: var(--tech-line);
   background: var(--tech-paper-soft);
@@ -595,7 +540,7 @@ h6,
   transition: background-color 220ms ease;
 }
 
-/* 取消 editorial 里 hover 把竖条 height 改成 78% 导致的猛缩 */
+/* 竖条 hover 只换色，不改变高度。 */
 .game:hover .art.prison .bars i:nth-child(odd) {
   height: 100%;
   background: rgba(125, 200, 230, 0.85);
@@ -789,27 +734,6 @@ h6,
   background: radial-gradient(circle, rgba(26, 80, 160, 0.14), transparent 70%);
 }
 
-.auth-visual .signal {
-  color: #eaf5ff;
-  border-color: #29405f;
-  background: #13243d;
-  box-shadow: none;
-}
-
-.auth-visual .signal span {
-  color: #8fa2bc;
-}
-
-.auth-visual .signal .orb {
-  border-color: #3a5080;
-  box-shadow: inset 0 0 0 8px #102038;
-}
-
-.auth-visual .signal .orb::after {
-  background: var(--tech-blue);
-  box-shadow: 0 0 0 5px rgba(49, 87, 213, 0.14);
-}
-
 .auth-panel {
   position: relative;
   overflow: hidden;
@@ -881,6 +805,9 @@ h6,
 .auth-panel {
   padding: 28px 32px;
   min-height: 0;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .auth-flip-scene {
@@ -987,6 +914,36 @@ h6,
     max-height: none;
     min-height: 100dvh;
     overflow: auto;
+  }
+
+  .auth-panel {
+    width: 100%;
+    min-width: 0;
+    max-height: none;
+    padding: 24px 16px;
+    overflow: visible;
+  }
+
+  .auth-flip-scene {
+    width: min(480px, 100%);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .auth-card {
+    width: 100%;
+    min-width: 0;
+    padding: 28px 24px 24px;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 24px 18px 22px;
+  }
+
+  .auth-card h2 {
+    font-size: 27px;
   }
 }
 
@@ -1545,10 +1502,6 @@ textarea:focus-visible,
   gap: 0;
 }
 
-.admin-spinner {
-  display: none;
-}
-
 /* Toast 小星闪一下 */
 .toast {
   display: inline-flex;
@@ -1644,4 +1597,3 @@ textarea:focus-visible,
     opacity: 0.9;
   }
 }
-

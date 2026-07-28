@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -176,6 +177,25 @@ export function NavScrollGlow({ children }: Props) {
     if (!dragRef.current) scheduleHide();
   };
 
+  const onRailKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const line = 44;
+    const page = Math.max(80, nav.clientHeight * 0.8);
+    let next: number | null = null;
+    if (e.key === "ArrowDown") next = nav.scrollTop + line;
+    else if (e.key === "ArrowUp") next = nav.scrollTop - line;
+    else if (e.key === "PageDown") next = nav.scrollTop + page;
+    else if (e.key === "PageUp") next = nav.scrollTop - page;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = nav.scrollHeight;
+    if (next === null) return;
+    e.preventDefault();
+    nav.scrollTo({ top: next, behavior: "smooth" });
+    show();
+    scheduleHide();
+  };
+
   return (
     <div className="nav-scroll-shell" ref={shellRef}>
       <nav className="nav" id="nav" ref={navRef}>
@@ -184,22 +204,28 @@ export function NavScrollGlow({ children }: Props) {
       {needed ? (
         <div
           className={`nav-scroll-rail${visible || dragging ? " is-active" : ""}`}
+          role="scrollbar"
+          tabIndex={0}
+          aria-label="侧栏导航滚动"
+          aria-controls="nav"
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(metrics.progress * 100)}
           onPointerEnter={onRailEnter}
           onPointerLeave={onRailLeave}
           onPointerDown={onRailPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
+          onFocus={show}
+          onBlur={scheduleHide}
+          onKeyDown={onRailKeyDown}
         >
           <div
             className={`nav-scroll-glow${visible || dragging ? " is-visible" : ""}${dragging ? " is-dragging" : ""}`}
             style={{ transform: `translateY(${metrics.top}px)`, height: metrics.height }}
-            role="scrollbar"
-            aria-controls="nav"
-            aria-orientation="vertical"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(metrics.progress * 100)}
+            aria-hidden
             title="拖动滚动导航"
           >
             <span className="nav-scroll-glow-line" aria-hidden />

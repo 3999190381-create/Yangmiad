@@ -3,13 +3,13 @@
 
 用法（在 backend 目录）：
 
-  # 1) 先起 Docker Postgres
-  docker compose -f ../docker-compose.yml up -d
+  # 1) 准备 PostgreSQL，并设置连接地址
+  $env:DATABASE_URL="postgresql+psycopg://user:password@host:5432/yangmind"
 
   # 2) 安装依赖
   pip install -r requirements.txt
 
-  # 3) 迁移（默认读 ./yangmind.db → 环境变量 DATABASE_URL / 默认本地 Docker）
+  # 3) 迁移（默认读 ./yangmind.db → 环境变量 DATABASE_URL）
   python scripts/migrate_sqlite_to_postgres.py
 
   # 可选参数
@@ -155,7 +155,7 @@ def main() -> None:
     parser.add_argument(
         "--postgres",
         default=None,
-        help="Postgres URL (default: env DATABASE_URL or local Docker)",
+        help="Postgres URL (default: env DATABASE_URL)",
     )
     parser.add_argument(
         "--wipe",

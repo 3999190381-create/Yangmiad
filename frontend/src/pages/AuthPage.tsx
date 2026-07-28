@@ -128,18 +128,33 @@ export function AuthPage() {
         <div className="auth-flip-scene">
           <div className={`auth-flip-card${mode === "register" ? " is-flipped" : ""}`}>
             {/* 正面：登录 */}
-            <div className="auth-card auth-face auth-face-front">
+            <div
+              id="login-panel"
+              className="auth-card auth-face auth-face-front"
+              role="tabpanel"
+              aria-labelledby="login-tab"
+              aria-hidden={mode !== "login"}
+              inert={mode !== "login"}
+            >
               <div className="eyebrow">欢迎来到 YANGMIND LAB</div>
               <h2>登录你的账号</h2>
               <p>继续你的问卷与博弈实验</p>
               <div className="tabs" role="tablist">
-                <button type="button" className="active" role="tab" aria-selected>
+                <button
+                  id="login-tab"
+                  type="button"
+                  className="active"
+                  role="tab"
+                  aria-selected
+                  aria-controls="login-panel"
+                >
                   登录
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={false}
+                  aria-controls="register-panel"
                   disabled={flipping}
                   onClick={() => switchMode("register")}
                 >
@@ -193,7 +208,14 @@ export function AuthPage() {
             </div>
 
             {/* 背面：注册 */}
-            <div className="auth-card auth-face auth-face-back">
+            <div
+              id="register-panel"
+              className="auth-card auth-face auth-face-back"
+              role="tabpanel"
+              aria-labelledby="register-tab"
+              aria-hidden={mode !== "register"}
+              inert={mode !== "register"}
+            >
               <div className="eyebrow">欢迎来到 YANGMIND LAB</div>
               <h2>创建研究账号</h2>
               <p>注册后即可开始人格问卷与合作博弈</p>
@@ -202,12 +224,20 @@ export function AuthPage() {
                   type="button"
                   role="tab"
                   aria-selected={false}
+                  aria-controls="login-panel"
                   disabled={flipping}
                   onClick={() => switchMode("login")}
                 >
                   登录
                 </button>
-                <button type="button" className="active" role="tab" aria-selected>
+                <button
+                  id="register-tab"
+                  type="button"
+                  className="active"
+                  role="tab"
+                  aria-selected
+                  aria-controls="register-panel"
+                >
                   注册
                 </button>
               </div>

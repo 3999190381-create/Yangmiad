@@ -42,6 +42,8 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
+    let settleRaf = 0;
+    const flyerNode = refs.flyerRef.current;
     /** 冻结的交接行程；null 表示本页不做滚动交接 */
     let frozenRange: number | null = null;
 
@@ -116,7 +118,7 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
     remasureCapability();
     apply();
     /* 等一帧布局稳定后再冻结一次（列表首屏等） */
-    requestAnimationFrame(() => {
+    settleRaf = requestAnimationFrame(() => {
       remasureCapability();
       apply();
     });
@@ -138,6 +140,7 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
 
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      if (settleRaf) cancelAnimationFrame(settleRaf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onWindowResize);
       main?.removeEventListener("scroll", onScroll);
@@ -145,8 +148,7 @@ export function useTitleHandoff(enabled: boolean, refs: HandoffRefs, layoutKey: 
       app.style.removeProperty("--title-handoff");
       app.style.removeProperty("--title-handoff-sub");
       delete app.dataset.titleHandoff;
-      const flyer = refs.flyerRef.current;
-      if (flyer) delete flyer.dataset.ready;
+      if (flyerNode) delete flyerNode.dataset.ready;
     };
   }, [enabled, layoutKey, refs.placeholderRef, refs.flyerRef]);
 }

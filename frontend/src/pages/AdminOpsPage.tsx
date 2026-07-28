@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -182,7 +182,7 @@ export function AdminOpsPage({ onNavigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
-  async function load(silent = false) {
+  const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
       const next = await getOpsOverview();
@@ -193,15 +193,43 @@ export function AdminOpsPage({ onNavigate }: Props) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }
+  }, [toast]);
 
   useEffect(() => {
-    load().catch(() => undefined);
-    const timer = window.setInterval(() => {
-      load(true).catch(() => undefined);
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+    let cancelled = false;
+    let running = false;
+    let timer: number | null = null;
+    const schedule = (delay: number) => {
+      if (!cancelled) timer = window.setTimeout(tick, delay);
+    };
+    const tick = async () => {
+      if (cancelled || running) return;
+      if (document.visibilityState === "hidden") {
+        schedule(POLL_MS);
+        return;
+      }
+      running = true;
+      try {
+        await load(true);
+      } finally {
+        running = false;
+        schedule(POLL_MS);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible" || running) return;
+      if (timer != null) window.clearTimeout(timer);
+      schedule(0);
+    };
+
+    load().finally(() => schedule(POLL_MS)).catch(() => undefined);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load]);
 
   if (!ready || !data) {
     return (

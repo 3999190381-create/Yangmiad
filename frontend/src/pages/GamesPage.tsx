@@ -169,14 +169,28 @@ export function GamesPage() {
 
   useEffect(() => {
     if (demoMode) return;
-    if ((stage !== "matching" && stage !== "matched" && stage !== "pvp") || !pvp) return;
+    if ((stage !== "matching" && stage !== "matched" && stage !== "pvp") || pvp?.id == null) return;
     if (pvp.status === "finished" || pvp.status === "cancelled") return;
 
     const matchId = pvp.id;
-    const timer = window.setInterval(() => {
-      gamesApi
-        .getPvpMatch(matchId)
-        .then((m) => {
+    let cancelled = false;
+    let running = false;
+    let timer: number | null = null;
+
+    const schedule = (delay: number) => {
+      if (!cancelled) timer = window.setTimeout(poll, delay);
+    };
+    const poll = async () => {
+      if (cancelled) return;
+      if (document.visibilityState === "hidden") {
+        schedule(1000);
+        return;
+      }
+      if (running) return;
+      running = true;
+      try {
+        const m = await gamesApi.getPvpMatch(matchId);
+        if (!cancelled) {
           if (m.id !== matchId) {
             lastHistLen.current = 0;
             toast(`第一场景已完成，继续与同一对手进入「${m.scene_title}」`);
@@ -189,10 +203,27 @@ export function GamesPage() {
           if (m.status === "finished") {
             reload().catch(() => undefined);
           }
-        })
-        .catch(() => undefined);
-    }, 1000);
-    return () => window.clearInterval(timer);
+        }
+      } catch {
+        // Poll failures are transient; the next cycle retries.
+      } finally {
+        running = false;
+        schedule(1000);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible" || running) return;
+      if (timer != null) window.clearTimeout(timer);
+      schedule(0);
+    };
+
+    schedule(1000);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [demoMode, stage, pvp?.id, pvp?.status, reload, bindScene, enterMatchedFlash, toast]);
 
   // 轮次结算 / 超时提示

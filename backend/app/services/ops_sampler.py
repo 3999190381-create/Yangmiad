@@ -9,7 +9,7 @@ from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -49,17 +49,24 @@ def _aware(dt: datetime) -> datetime:
 
 def _live_snapshot(db: Session) -> dict[str, Any]:
     online_ids = sorted(online_user_ids(db, None))
-    waiting = db.query(PvpMatch).filter(PvpMatch.status == "waiting").all()
-    playing_matches = db.query(PvpMatch).filter(PvpMatch.status == "playing").all()
-
-    waiting_rows = [[m.user_a_id, m.user_b_id] for m in waiting]
-    playing_rows = [[m.user_a_id, m.user_b_id] for m in playing_matches]
+    waiting_rows = [
+        [user_a, user_b]
+        for user_a, user_b in db.query(PvpMatch.user_a_id, PvpMatch.user_b_id)
+        .filter(PvpMatch.status == "waiting")
+        .all()
+    ]
+    playing_rows = [
+        [user_a, user_b]
+        for user_a, user_b in db.query(PvpMatch.user_a_id, PvpMatch.user_b_id)
+        .filter(PvpMatch.status == "playing")
+        .all()
+    ]
 
     return {
         "ts": _now().isoformat(),
         "online": len(online_ids),
-        "playing": len(playing_matches),
-        "queue": len(waiting),
+        "playing": len(playing_rows),
+        "queue": len(waiting_rows),
         "online_ids": online_ids,
         "waiting_rows": waiting_rows,
         "playing_rows": playing_rows,
@@ -110,34 +117,39 @@ def _scene_timeout_rates(db: Session) -> list[dict[str, Any]]:
         .order_by(ExperimentScene.sort_order, ExperimentScene.id)
         .all()
     )
+    metrics = {
+        scene_id: (int(total or 0), int(timed or 0))
+        for scene_id, total, timed in (
+            db.query(
+                PvpMatch.scene_id,
+                func.count(PvpRound.id),
+                func.sum(
+                    case(
+                        (
+                            or_(
+                                PvpRound.a_timed_out.is_(True),
+                                PvpRound.b_timed_out.is_(True),
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+            )
+            .join(PvpRound, PvpRound.match_id == PvpMatch.id)
+            .filter(
+                PvpMatch.experiment_id == experiment.id,
+                PvpMatch.status.in_(("playing", "finished")),
+                PvpRound.status == "resolved",
+            )
+            .group_by(PvpMatch.scene_id)
+            .all()
+        )
+    }
     out = []
     for scene in scenes:
-        match_ids = [
-            mid
-            for (mid,) in db.query(PvpMatch.id)
-            .filter(PvpMatch.scene_id == scene.id, PvpMatch.status.in_(("playing", "finished")))
-            .all()
-        ]
-        timeout_rate = None
-        if match_ids:
-            total = (
-                db.query(func.count(PvpRound.id))
-                .filter(PvpRound.match_id.in_(match_ids), PvpRound.status == "resolved")
-                .scalar()
-                or 0
-            )
-            timed = (
-                db.query(func.count(PvpRound.id))
-                .filter(
-                    PvpRound.match_id.in_(match_ids),
-                    PvpRound.status == "resolved",
-                    or_(PvpRound.a_timed_out.is_(True), PvpRound.b_timed_out.is_(True)),
-                )
-                .scalar()
-                or 0
-            )
-            if total:
-                timeout_rate = round(timed / total * 100, 1)
+        total, timed = metrics.get(scene.id, (0, 0))
+        timeout_rate = round(timed / total * 100, 1) if total else None
         out.append(
             {
                 "scene_id": scene.id,
@@ -155,13 +167,17 @@ def evaluate_alerts(db: Session, scope_ids: set[int] | None = None) -> list[dict
     now = _now()
     alerts: list[dict[str, Any]] = []
 
-    waiting = db.query(PvpMatch).filter(PvpMatch.status == "waiting").all()
-    stuck = 0
-    for m in waiting:
-        if scope_ids is not None and m.user_a_id not in scope_ids:
-            continue
-        if m.created_at and (now - _aware(m.created_at)).total_seconds() >= WAIT_ALERT_MINUTES * 60:
-            stuck += 1
+    stuck_query = db.query(func.count(PvpMatch.id)).filter(
+        PvpMatch.status == "waiting",
+        PvpMatch.created_at <= now - timedelta(minutes=WAIT_ALERT_MINUTES),
+    )
+    if scope_ids is not None:
+        stuck_query = (
+            stuck_query.filter(PvpMatch.user_a_id.in_(scope_ids))
+            if scope_ids
+            else stuck_query.filter(False)
+        )
+    stuck = int(stuck_query.scalar() or 0)
     if stuck:
         alerts.append(
             {

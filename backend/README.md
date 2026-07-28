@@ -1,16 +1,10 @@
 # YangMind Lab 后端
 
-技术栈：Python + FastAPI + PostgreSQL（本地 Docker）/ 仍兼容 SQLite
+技术栈：Python + FastAPI + PostgreSQL（仍兼容 SQLite 临时调试）
 
 ## 启动
 
-先起数据库（仓库根目录）：
-
-```powershell
-docker compose up -d
-```
-
-再起 API：
+先复制 `.env.example` 为 `.env`，配置数据库地址、密钥和首次初始化管理员密码，再启动 API：
 
 ```powershell
 cd backend
@@ -31,6 +25,7 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8003
 ```powershell
 $env:APP_ENV="production"
 $env:SECRET_KEY="你的随机长串至少32字符"
+$env:SEED_ADMIN_PASSWORD="首次初始化使用的随机强密码"
 ```
 
 未设置或仍用默认密钥时，生产环境会**拒绝启动**。
@@ -47,5 +42,5 @@ $env:SECRET_KEY="你的随机长串至少32字符"
 | 账号事件 | `GET /api/v1/admin/account-events` |
 | 导出 CSV | `/api/v1/admin/export/users\|surveys\|rounds.csv` |
 
-管理员：唯一账号 `admin`（密码见配置 `SEED_ADMIN_PASSWORD`，默认 `1234asdF`）。  
+管理员：唯一账号 `admin`。首次建库需要 `SEED_ADMIN_PASSWORD`，已有管理员密码不会在启动时被覆盖。
 注册不再因 `admin@` 前缀自动成为管理员。

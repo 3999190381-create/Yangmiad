@@ -41,28 +41,21 @@ def clear_presence(db: Session, user_id: int) -> None:
 
 def online_user_ids(db: Session, scope_ids: set[int] | None = None) -> set[int]:
     cutoff = _now() - ONLINE_TTL
-    # SQLite 可能存 naive；比较时统一
-    rows = (
-        db.query(UserPresence.user_id, UserPresence.last_seen_at)
+    query = (
+        db.query(UserPresence.user_id)
         .join(User, User.id == UserPresence.user_id)
         .filter(
+            UserPresence.last_seen_at >= cutoff,
             User.role == ROLE_PARTICIPANT,
             User.is_debug.is_(False),
             User.status == "active",
         )
-        .all()
     )
-    online: set[int] = set()
-    for uid, seen in rows:
-        if seen is None:
-            continue
-        if seen.tzinfo is None:
-            seen = seen.replace(tzinfo=UTC)
-        if seen >= cutoff:
-            online.add(uid)
     if scope_ids is not None:
-        online &= scope_ids
-    return online
+        if not scope_ids:
+            return set()
+        query = query.filter(UserPresence.user_id.in_(scope_ids))
+    return {uid for (uid,) in query.all()}
 
 
 def count_online(db: Session, scope_ids: set[int] | None = None) -> int:

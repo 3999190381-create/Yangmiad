@@ -258,7 +258,7 @@ yangmind/
 
 ### 第 0 关：环境（1～2 天）
 
-- 安装 Python、PostgreSQL（或用 Docker 一键起数据库）
+- 安装 Python，并准备可访问的 PostgreSQL 数据库
 - 跑通一个「Hello」接口：浏览器打开能看到 `{"ok": true}`
 - **你学到：** 后端是一个一直开着的程序，等别人来请求
 

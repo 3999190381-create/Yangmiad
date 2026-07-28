@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   allowSurveyRetake,
@@ -35,7 +35,7 @@ export function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
-  async function load(search?: string) {
+  const load = useCallback(async (search?: string) => {
     setLoading(true);
     try {
       if (superAdmin) {
@@ -51,14 +51,14 @@ export function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [superAdmin]);
 
   useEffect(() => {
     load().catch((e) => {
       setLoading(false);
       toast(e instanceof ApiError ? e.message : "加载失败");
     });
-  }, [toast]);
+  }, [load, toast]);
 
   async function openProfile(u: AdminUser) {
     if (!u.has_personality) {

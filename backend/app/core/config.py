@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     # 开发用密钥；生产必须通过环境变量 SECRET_KEY 覆盖为随机长串
     secret_key: str = DEFAULT_SECRET_KEY
     access_token_expire_minutes: int = 60 * 24  # 24 小时
+    max_request_body_bytes: int = 256 * 1024
+    api_rate_limit_per_minute: int = 300
+    login_rate_limit_per_minute: int = 10
+    register_rate_limit_per_minute: int = 5
     # SQLite 本地文件，或 Postgres：postgresql+psycopg://user:pass@host:5432/dbname
     # Render/Heroku 常给 postgres://，启动时会自动改成 postgresql+psycopg://
     database_url: str = "postgresql+psycopg://yangmind:yangmind@127.0.0.1:5432/yangmind"
@@ -22,7 +26,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     # 唯一管理员：登录可用别名 admin；邮箱存库用完整地址
     seed_admin_email: str = "admin@yangmind.cn"
-    seed_admin_password: str = "1234asdF"
+    seed_admin_password: str = ""
     seed_admin_nickname: str = "管理员"
     seed_admin_login: str = "admin"
 

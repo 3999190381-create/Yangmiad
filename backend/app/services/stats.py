@@ -103,6 +103,52 @@ def _leaderboard_eligible_users(db: Session) -> list[User]:
 def build_leaderboard_rows(db: Session, period: str = "all") -> list[dict]:
     since = current_week_start_utc() if period == "weekly" else None
     users = _leaderboard_eligible_users(db)
+    user_ids = [u.id for u in users]
+    if not user_ids:
+        return []
+
+    session_filters = [
+        GameSession.user_id.in_(user_ids),
+        GameSession.status == "finished",
+    ]
+    if since is not None:
+        session_filters.append(
+            func.coalesce(GameSession.finished_at, GameSession.started_at) >= since
+        )
+    game_stats = {
+        user_id: (int(total or 0), int(count or 0))
+        for user_id, total, count in (
+            db.query(
+                GameSession.user_id,
+                func.coalesce(func.sum(GameSession.my_score), 0),
+                func.count(GameSession.id),
+            )
+            .filter(*session_filters)
+            .group_by(GameSession.user_id)
+            .all()
+        )
+    }
+
+    personalities: dict[int, PersonalityScore] = {}
+    for personality in (
+        db.query(PersonalityScore)
+        .filter(PersonalityScore.user_id.in_(user_ids))
+        .order_by(PersonalityScore.id.desc())
+        .all()
+    ):
+        personalities.setdefault(personality.user_id, personality)
+
+    responses: dict[int, SurveyResponse] = {}
+    for response in (
+        db.query(SurveyResponse)
+        .filter(SurveyResponse.user_id.in_(user_ids))
+        .order_by(SurveyResponse.id.desc())
+        .all()
+    ):
+        current = responses.get(response.user_id)
+        if current is None or (current.status != "submitted" and response.status == "submitted"):
+            responses[response.user_id] = response
+
     rows = []
     for u in users:
         # 双保险：角色若被误标成管理侧，绝不进榜
@@ -110,10 +156,19 @@ def build_leaderboard_rows(db: Session, period: str = "all") -> list[dict]:
             continue
         if getattr(u, "is_debug", False):
             continue
-        total, sessions = user_game_stats(db, u.id, since=since)
+        total, sessions = game_stats.get(u.id, (0, 0))
         if period == "weekly" and sessions == 0:
             continue
-        personality = latest_personality(db, u.id)
+        personality = personalities.get(u.id)
+        response = responses.get(u.id)
+        if response is None:
+            survey_status = "未完成"
+        elif response.status == "in_progress":
+            survey_status = "作答中"
+        elif response.quality_passed is False:
+            survey_status = "质量未过"
+        else:
+            survey_status = "已完成"
         rows.append(
             {
                 "user_id": u.id,
@@ -122,7 +177,7 @@ def build_leaderboard_rows(db: Session, period: str = "all") -> list[dict]:
                 "total_score": total,
                 "sessions_count": sessions,
                 "personality_summary": personality.summary_label if personality else "待生成",
-                "survey_status": survey_status_for_user(db, u.id),
+                "survey_status": survey_status,
             }
         )
     rows.sort(key=lambda x: (-x["total_score"], -x["sessions_count"], x["public_id"]))

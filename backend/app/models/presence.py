@@ -14,6 +14,7 @@ class UserPresence(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
+        index=True,
         server_default=func.now(),
         onupdate=func.now(),
     )

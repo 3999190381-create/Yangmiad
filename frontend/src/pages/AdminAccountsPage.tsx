@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   assignInviteCode,
@@ -38,7 +38,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       if (showInvites || showSubAdmins) {
@@ -53,14 +53,14 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [showInvites, showSubAdmins, superAdmin]);
 
   useEffect(() => {
     load().catch((err) => {
       setLoading(false);
       toast(err instanceof ApiError ? err.message : "加载失败");
     });
-  }, [toast, superAdmin, section]);
+  }, [load, toast]);
 
   async function onCreate() {
     if (!code.trim()) {

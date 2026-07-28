@@ -2,37 +2,18 @@
 
 目标：本地与线上都用 Postgres；把现有 `backend/yangmind.db` 迁过去。
 
-## 本地（Docker）
+## 准备 PostgreSQL
 
-### 1. 启动 Docker Desktop
+准备一个可访问的 PostgreSQL 数据库，并创建独立数据库和低权限应用账号。不要使用默认密码，也不要将数据库端口直接暴露到公网。
 
-若 `docker info` 失败，先打开 Docker Desktop，等引擎就绪。
-
-### 2. 启动 Postgres
-
-在仓库根目录：
-
-```powershell
-docker compose up -d
-docker compose ps
-```
-
-默认库：
-
-| 项 | 值 |
-|----|----|
-| 主机 | `127.0.0.1:5432` |
-| 库名 | `yangmind` |
-| 用户 / 密码 | `yangmind` / `yangmind` |
-| URL | `postgresql+psycopg://yangmind:yangmind@127.0.0.1:5432/yangmind` |
-
-### 3. 安装驱动并迁移
+### 1. 安装驱动并迁移
 
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python scripts/migrate_sqlite_to_postgres.py
+$env:DATABASE_URL="postgresql+psycopg://应用账号:密码@数据库地址:5432/yangmind"
+python scripts/migrate_sqlite_to_postgres.py --postgres $env:DATABASE_URL
 ```
 
 脚本会：
@@ -42,12 +23,12 @@ python scripts/migrate_sqlite_to_postgres.py
 3. 按外键顺序拷贝 SQLite 数据（保留原 id）  
 4. 重置自增序列  
 
-### 4. 切后端到 Postgres
+### 2. 切后端到 Postgres
 
 `backend/.env` 已示例为 Postgres URL。确认包含：
 
 ```env
-DATABASE_URL=postgresql+psycopg://yangmind:yangmind@127.0.0.1:5432/yangmind
+DATABASE_URL=postgresql+psycopg://应用账号:密码@数据库地址:5432/yangmind
 ```
 
 重启 uvicorn：
@@ -56,7 +37,7 @@ DATABASE_URL=postgresql+psycopg://yangmind:yangmind@127.0.0.1:5432/yangmind
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8003
 ```
 
-用原账号登录验证；管理员仍是 `admin` / `1234asdF`（启动 seed 会同步该管理员）。
+用原账号登录验证。已有管理员密码不会在启动时被覆盖。
 
 旧文件 `yangmind.db` 可保留作备份，不再作为运行库。
 
