@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   getTeamOverview,
@@ -55,36 +55,32 @@ export function AdminTeamPage({ onNavigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const next = await getTeamOverview();
-      setData(next);
-      setReady(true);
-    } catch (e) {
-      if (!silent) toast(e instanceof ApiError ? e.message : "加载团队概览失败");
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
     let cancelled = false;
     let running = false;
     let timer: number | null = null;
     const schedule = (delay: number) => {
-      if (!cancelled) timer = window.setTimeout(tick, delay);
+      if (!cancelled) timer = window.setTimeout(() => void tick(true), delay);
     };
-    const tick = async () => {
+    const tick = async (silent: boolean) => {
       if (cancelled || running) return;
       if (document.visibilityState === "hidden") {
         schedule(POLL_MS);
         return;
       }
       running = true;
+      if (!silent) setLoading(true);
       try {
-        await load(true);
+        const next = await getTeamOverview();
+        if (cancelled) return;
+        setData(next);
+        setReady(true);
+      } catch (e) {
+        if (!cancelled && !silent) {
+          toast(e instanceof ApiError ? e.message : "加载团队概览失败");
+        }
       } finally {
+        if (!cancelled && !silent) setLoading(false);
         running = false;
         schedule(POLL_MS);
       }
@@ -95,14 +91,14 @@ export function AdminTeamPage({ onNavigate }: Props) {
       schedule(0);
     };
 
-    load().finally(() => schedule(POLL_MS)).catch(() => undefined);
+    void tick(false);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [toast]);
 
   if (!ready || !data) {
     return (
@@ -117,6 +113,13 @@ export function AdminTeamPage({ onNavigate }: Props) {
 
   return (
     <div className="page team-page">
+      <section className="hero card" style={{ marginBottom: 18 }}>
+        <div>
+          <div className="eyebrow">我的团队</div>
+          <h2 className="shell-title-dup">团队概览</h2>
+          <p>只展示团队层面的进展与异常。具体人员请到「我的参与者」查找与管理。</p>
+        </div>
+      </section>
       <div className="ops-meta">
         <span>仅统计你转发的邀请码招募的参与者</span>
         <span>更新于 {formatTime(updated_at)}</span>
@@ -181,7 +184,7 @@ export function AdminTeamPage({ onNavigate }: Props) {
                       }}
                     />
                   </div>
-                  {!inv.enabled ? <small className="team-invite-off">已停用</small> : null}
+                  {!inv.enabled ? <small className="team-invite-off">已暂停</small> : null}
                 </li>
               ))}
             </ul>

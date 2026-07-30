@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -182,36 +182,32 @@ export function AdminOpsPage({ onNavigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const next = await getOpsOverview();
-      setData(next);
-      setReady(true);
-    } catch (e) {
-      if (!silent) toast(e instanceof ApiError ? e.message : "加载运营总览失败");
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
     let cancelled = false;
     let running = false;
     let timer: number | null = null;
     const schedule = (delay: number) => {
-      if (!cancelled) timer = window.setTimeout(tick, delay);
+      if (!cancelled) timer = window.setTimeout(() => void tick(true), delay);
     };
-    const tick = async () => {
+    const tick = async (silent: boolean) => {
       if (cancelled || running) return;
       if (document.visibilityState === "hidden") {
         schedule(POLL_MS);
         return;
       }
       running = true;
+      if (!silent) setLoading(true);
       try {
-        await load(true);
+        const next = await getOpsOverview();
+        if (cancelled) return;
+        setData(next);
+        setReady(true);
+      } catch (e) {
+        if (!cancelled && !silent) {
+          toast(e instanceof ApiError ? e.message : "加载运营总览失败");
+        }
       } finally {
+        if (!cancelled && !silent) setLoading(false);
         running = false;
         schedule(POLL_MS);
       }
@@ -222,14 +218,14 @@ export function AdminOpsPage({ onNavigate }: Props) {
       schedule(0);
     };
 
-    load().finally(() => schedule(POLL_MS)).catch(() => undefined);
+    void tick(false);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [toast]);
 
   if (!ready || !data) {
     return (

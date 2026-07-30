@@ -9,11 +9,9 @@ import {
   FlaskConical,
   KeyRound,
   LayoutDashboard,
-  LayoutList,
   LogOut,
   Megaphone,
   MonitorPlay,
-  RotateCcw,
   Trophy,
   User,
   UserCog,
@@ -26,6 +24,7 @@ import { useSitePages } from "../hooks/useSite";
 import { isStaff, isSubAdmin, isSuperAdmin, type SudoViewAs } from "../lib/roles";
 import { AnnouncementBell } from "./AnnouncementBell";
 import { NavScrollGlow } from "./NavScrollGlow";
+import { SudoDebugPanel } from "./SudoDebugPanel";
 
 type View =
   | "bfi"
@@ -56,35 +55,34 @@ const userNavBase: NavItem[] = [
 
 const superAdminNavGroups: NavGroup[] = [
   {
-    label: "实验运营",
+    label: "工作台",
+    items: [{ id: "ops", icon: LayoutDashboard, label: "运营总览" }],
+  },
+  {
+    label: "实验管理",
     items: [
-      { id: "ops", icon: LayoutDashboard, label: "运营总览" },
-      { id: "users", icon: Users, label: "参与者数据" },
       { id: "experiments", icon: FlaskConical, label: "场景管理" },
-      { id: "export", icon: Download, label: "导出" },
+      { id: "export", icon: Download, label: "数据导出" },
     ],
   },
   {
-    label: "拉人与协作",
+    label: "人员与招募",
     items: [
+      { id: "users", icon: Users, label: "参与者" },
       { id: "invites", icon: KeyRound, label: "邀请码" },
       { id: "sub_admins", icon: UserCog, label: "子管理员" },
     ],
   },
   {
-    label: "站点配置",
-    items: [
-      { id: "pages", icon: LayoutList, label: "参与端页面" },
-      { id: "content", icon: Megaphone, label: "文案与公告" },
-    ],
+    label: "内容管理",
+    items: [{ id: "content", icon: Megaphone, label: "公告与公共文案" }],
   },
   {
     label: "系统",
-    items: [{ id: "audit", icon: ClipboardList, label: "操作记录" }],
-  },
-  {
-    label: "账号",
-    items: [{ id: "profile", icon: User, label: "我的账号" }],
+    items: [
+      { id: "audit", icon: ClipboardList, label: "操作记录" },
+      { id: "profile", icon: User, label: "我的账号" },
+    ],
   },
 ];
 
@@ -109,16 +107,16 @@ const fallbackTitles: Record<View, [string, string]> = {
   rank: ["排行榜", "查看实验排名"],
   notices: ["公告栏", "查看最新消息"],
   profile: ["我的账号", "管理账号信息"],
-  ops: ["运营总览", "实时状态与运行态势"],
-  users: ["参与者数据", "查看参与者记录"],
-  experiments: ["场景管理", "管理实验场景"],
-  export: ["数据导出", "导出实验数据"],
+  ops: ["运营总览", "全局运营状态与告警"],
+  users: ["参与者", "查找和管理具体人员"],
+  experiments: ["场景管理", "配置实验场景与参与端展示"],
+  export: ["数据导出", "按范围导出实验数据"],
   accounts: ["邀请码", "管理邀请码"],
   invites: ["邀请码", "管理邀请码"],
   sub_admins: ["子管理员", "管理子管理员"],
-  audit: ["操作记录", "查看后台操作"],
-  pages: ["参与端页面", "管理页面显示"],
-  content: ["文案与公告", "管理站点内容"],
+  audit: ["操作记录", "追踪后台关键操作"],
+  pages: ["场景管理", "参与端页面已并入场景管理"],
+  content: ["公告与公共文案", "系统公告与页面提示文案"],
 };
 
 function shortSubtitle(configured: string | undefined, fallback: string): string {
@@ -132,7 +130,7 @@ type Props = {
   demoMode?: boolean;
   onToggleDemo?: () => void;
   onResetDemo?: () => void;
-  /** sudo 专用：当前视角；有值才显示切换器 */
+  /** sudo 专用：当前视角；有值才显示调试工具 */
   sudoViewAs?: SudoViewAs;
   onSudoViewChange?: (v: SudoViewAs) => void;
   /** 仅 sudo：重置本人实验进度 */
@@ -209,15 +207,15 @@ export function AppShell({
   let [fallbackTitle, fallbackSub] = titles;
   if (view === "ops" && subAdmin && !demoMode) {
     fallbackTitle = "团队概览";
-    fallbackSub = "查看团队状态";
+    fallbackSub = "团队进展与异常";
   }
   if (view === "users" && subAdmin && !demoMode) {
     fallbackTitle = "我的参与者";
-    fallbackSub = "查看团队参与者";
+    fallbackSub = "查找和管理团队参与者";
   }
   if (view === "invites" && subAdmin && !demoMode) {
     fallbackTitle = "我的邀请码";
-    fallbackSub = "复制邀请码";
+    fallbackSub = "复制邀请码发给参与者";
   }
   const title =
     showParticipantUi && pageCfg?.title
@@ -226,7 +224,7 @@ export function AppShell({
         ? fallbackTitle
         : pageCfg?.title || fallbackTitle;
   const sub = demoMode
-    ? "演示模式 · 数据不写入正式实验"
+    ? "预览参与端 · 不产生正式实验数据"
     : shortSubtitle(pageCfg?.subtitle, fallbackSub);
 
   useEffect(() => {
@@ -244,7 +242,7 @@ export function AppShell({
   }, [showParticipantUi, pages, view, onNavigate]);
 
   const spaceLabel = demoMode
-    ? "演示模式"
+    ? "预览参与端"
     : sudoViewAs
       ? sudoViewAs === "super_admin"
         ? "调试 · 总管界面"
@@ -338,13 +336,13 @@ export function AppShell({
             切换账号
           </button>
         </NavScrollGlow>
-        {staff && onToggleDemo ? (
+        {staff && onToggleDemo && !sudoViewAs ? (
           <button
             className="switch preview-switch"
             type="button"
             onClick={onToggleDemo}
-            title={demoMode ? "返回管理后台" : "进入演示模式"}
-            aria-label={demoMode ? "返回管理后台" : "进入演示模式"}
+            title={demoMode ? "返回管理后台" : "预览参与端"}
+            aria-label={demoMode ? "返回管理后台" : "预览参与端"}
           >
             {demoMode ? (
               <>
@@ -354,7 +352,7 @@ export function AppShell({
             ) : (
               <>
                 <MonitorPlay size={16} strokeWidth={2} aria-hidden />
-                演示模式
+                预览参与端
               </>
             )}
           </button>
@@ -394,54 +392,29 @@ export function AppShell({
             </div>
           </div>
           <div className="topbar-actions">
-            {sudoViewAs && onSudoViewChange ? (
-              <div
-                className={`sudo-view-switch sudo-view-${sudoViewAs}`}
-                role="group"
-                aria-label="调试视角"
-              >
-                {(
-                  [
-                    ["super_admin", "总管"],
-                    ["sub_admin", "子管"],
-                    ["participant", "参与者"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={sudoViewAs === id ? "active" : ""}
-                    onClick={() => onSudoViewChange(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {onSudoResetProgress ? (
-              <button
-                className="sudo-reset-btn"
-                type="button"
-                disabled={sudoResetBusy}
-                onClick={onSudoResetProgress}
-                title="清空本人问卷与对局进度"
-              >
-                <RotateCcw size={14} strokeWidth={2} aria-hidden />
-                {sudoResetBusy ? "重置中…" : "重置进度"}
-              </button>
+            {sudoViewAs && onSudoViewChange && onSudoResetProgress ? (
+              <SudoDebugPanel
+                viewAs={sudoViewAs}
+                onViewChange={onSudoViewChange}
+                onResetProgress={onSudoResetProgress}
+                resetBusy={sudoResetBusy}
+                demoMode={demoMode}
+                onTogglePreview={onToggleDemo}
+                onResetDemo={onResetDemo}
+              />
             ) : null}
             {!demoMode ? <AnnouncementBell /> : null}
-            {demoMode ? (
+            {demoMode && !sudoViewAs ? (
               <div className="preview-status" role="status">
-                <span>演示 · 数据不保存</span>
-                {onResetDemo ? (
-                  <button type="button" onClick={onResetDemo}>
-                    重置演示
-                  </button>
-                ) : null}
+                <span>预览 · 数据不保存</span>
                 <button type="button" onClick={onToggleDemo}>
                   返回管理后台
                 </button>
+              </div>
+            ) : null}
+            {demoMode && sudoViewAs ? (
+              <div className="preview-status" role="status">
+                <span>预览 · 数据不保存</span>
               </div>
             ) : null}
           </div>

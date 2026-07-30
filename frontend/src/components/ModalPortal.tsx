@@ -30,7 +30,8 @@ export function ModalOverlay({
   const classes =
     className.includes("profile-overlay") ||
     className.includes("modal-overlay") ||
-    className.includes("ann-overlay")
+    className.includes("ann-overlay") ||
+    className.includes("drawer-overlay")
       ? className
       : `profile-overlay ${className}`;
 

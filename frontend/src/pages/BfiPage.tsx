@@ -5,7 +5,9 @@ import type { MyResponse, SurveyInstrument } from "../api/survey";
 import { useDemo } from "../context/DemoContext";
 import { useToast } from "../context/ToastContext";
 import { LabLoader } from "../components/LabLoader";
+import { PersonalityPortrait } from "../components/PersonalityPortrait";
 import { useSiteContent } from "../hooks/useSite";
+import { dimensionsFromScores } from "../lib/personalityMeta";
 
 const PAGE_SIZE = 11;
 
@@ -290,13 +292,6 @@ export function BfiPage() {
 
   if (mine?.status === "submitted" && mine.feedback_unlocked && mine.personality) {
     const p = mine.personality;
-    const dims = [
-      `开放性 ${Math.round(p.o * 20)}`,
-      `尽责性 ${Math.round(p.c * 20)}`,
-      `外向性 ${Math.round(p.e * 20)}`,
-      `宜人性 ${Math.round(p.a * 20)}`,
-      `情绪敏感 ${Math.round(p.n * 20)}`,
-    ];
     return (
       <div className="page">
         <section className="hero card">
@@ -306,25 +301,20 @@ export function BfiPage() {
             </div>
             <h2>你的人格轮廓已生成</h2>
             <p>
-              {p.summary_label}。
               {demoMode
-                ? "这是演示结果，可点顶部「重置演示」后重做。"
+                ? "这是预览结果，可在调试工具或顶栏中重置预览数据后重做。"
                 : "结果用于解释博弈中的决策倾向，不代表能力高低。"}
             </p>
           </div>
-          <div className="ring" style={{ ["--p" as string]: "360deg" }}>
-            <b>100%</b>
-          </div>
         </section>
-        <div className="statgrid" style={{ marginTop: 18 }}>
-          {dims.map((x) => (
-            <div className="stat card" key={x}>
-              <span>人格维度</span>
-              <b>{x}</b>
-              <em>已生成</em>
-            </div>
-          ))}
-        </div>
+        <section className="card" style={{ marginTop: 18, padding: 22 }}>
+          <PersonalityPortrait
+            summaryLabel={p.summary_label}
+            dimensions={dimensionsFromScores(p)}
+            qualityFailed={mine.quality_passed === false}
+            note="各维度得分为 1–5 分（由问卷题项换算）。雷达图便于比较形态，右侧为分数、等级与解释。"
+          />
+        </section>
       </div>
     );
   }
@@ -628,8 +618,13 @@ export function BfiPage() {
             <button
               className="secondary"
               type="button"
-              disabled={qpage === 1}
-              onClick={() => goPage(Math.max(1, qpage - 1))}
+              onClick={() => {
+                if (qpage === 1) {
+                  toast("已经是第一组题目");
+                  return;
+                }
+                goPage(Math.max(1, qpage - 1));
+              }}
             >
               ← 上一组
             </button>

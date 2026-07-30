@@ -15,13 +15,11 @@ import { AdminAuditPage } from "./pages/AdminAuditPage";
 import { AdminContentPage } from "./pages/AdminContentPage";
 import { AdminExperimentsPage } from "./pages/AdminExperimentsPage";
 import { AdminExportPage } from "./pages/AdminExportPage";
-import { AdminPagesPage } from "./pages/AdminPagesPage";
 import { AdminOpsPage } from "./pages/AdminOpsPage";
 import { AdminTeamPage } from "./pages/AdminTeamPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { BfiPage } from "./pages/BfiPage";
 import { GamesPage } from "./pages/GamesPage";
-import { NoticesPage } from "./pages/NoticesPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RankPage } from "./pages/RankPage";
 
@@ -52,7 +50,10 @@ function homeViewFor(role: string | undefined): View {
 }
 
 function normalizeView(view: View): View {
-  return view === "accounts" ? "invites" : view;
+  if (view === "accounts") return "invites";
+  // 参与端页面已并入场景管理
+  if (view === "pages") return "experiments";
+  return view;
 }
 
 export default function App() {
@@ -77,22 +78,26 @@ export default function App() {
   }, [user, exitDemo, isSudoUser, viewAs]);
 
   async function toggleDemo() {
-    if (!isStaff(effectiveRole)) return;
+    if (!isStaff(effectiveRole) && !isSudoUser) return;
     if (demoMode) {
       exitDemo();
-      setView("ops");
+      setView(homeViewFor(effectiveRole));
       return;
     }
     try {
       await enterDemo();
       setView("bfi");
-      toast("已进入演示模式：操作完整可交互，数据不写入正式实验");
+      toast("已进入预览参与端：可完整走流程，不产生正式实验数据");
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "进入演示模式失败");
+      toast(e instanceof ApiError ? e.message : "进入预览失败");
     }
   }
 
   async function onResetDemo() {
+    const ok = window.confirm(
+      "确定重置演示数据？\n\n将清空当前预览会话中的问卷与对局进度，不会影响正式实验数据。",
+    );
+    if (!ok) return;
     try {
       await resetDemo();
       setDemoEpoch((n) => n + 1);
@@ -170,7 +175,8 @@ export default function App() {
       content = <RankPage />;
       break;
     case "notices":
-      content = <NoticesPage />;
+      // 公告仅通过顶栏铃铛展示，无独立侧栏页
+      content = <BfiPage />;
       break;
     case "profile":
       content = <ProfilePage />;
@@ -191,6 +197,7 @@ export default function App() {
       content = staff && !demoMode ? <AdminUsersPage /> : <BfiPage />;
       break;
     case "experiments":
+    case "pages":
       content =
         superAdmin && !demoMode ? (
           <AdminExperimentsPage
@@ -198,9 +205,9 @@ export default function App() {
               try {
                 await enterDemo();
                 setView("games");
-                toast("已保存并进入演示模式，可在博弈页查看参与端效果");
+                toast("已保存并进入预览参与端");
               } catch (e) {
-                toast(e instanceof ApiError ? e.message : "进入演示模式失败");
+                toast(e instanceof ApiError ? e.message : "进入预览失败");
               }
             }}
           />
@@ -227,9 +234,6 @@ export default function App() {
     case "audit":
       content = superAdmin && !demoMode ? <AdminAuditPage /> : <BfiPage />;
       break;
-    case "pages":
-      content = superAdmin && !demoMode ? <AdminPagesPage /> : <BfiPage />;
-      break;
     case "content":
       content = superAdmin && !demoMode ? <AdminContentPage /> : <BfiPage />;
       break;
@@ -240,7 +244,7 @@ export default function App() {
       view={safeView}
       onNavigate={setView}
       demoMode={demoMode}
-      onToggleDemo={staff && !isSudoUser ? toggleDemo : undefined}
+      onToggleDemo={staff || isSudoUser ? toggleDemo : undefined}
       onResetDemo={demoMode ? onResetDemo : undefined}
       sudoViewAs={isSudoUser ? viewAs : undefined}
       onSudoViewChange={isSudoUser ? onSudoViewChange : undefined}

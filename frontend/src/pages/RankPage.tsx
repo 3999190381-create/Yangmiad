@@ -16,11 +16,21 @@ export function RankPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     getLeaderboard(period)
-      .then((res) => setItems(res.items))
-      .catch((e) => toast(e instanceof ApiError ? e.message : "加载排行榜失败"))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setItems(res.items);
+      })
+      .catch((e) => {
+        if (!cancelled) toast(e instanceof ApiError ? e.message : "加载排行榜失败");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [period, toast]);
 
   const filtered = items.filter(

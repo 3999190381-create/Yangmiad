@@ -100,6 +100,32 @@ export function NavScrollGlow({ children }: Props) {
     };
   }, [scheduleHide, show, sync]);
 
+  /**
+   * 侧栏任意位置滚轮都只作用在导航列表上，禁止链式滚动到右侧主内容。
+   * （仅 overflow 容器触顶/触底、或滚在 brand/profile 上时，浏览器会把滚轮传给页面。）
+   */
+  useEffect(() => {
+    const shell = shellRef.current;
+    const nav = navRef.current;
+    const sidebar = shell?.closest(".sidebar");
+    if (!shell || !nav || !(sidebar instanceof HTMLElement)) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const max = Math.max(0, nav.scrollHeight - nav.clientHeight);
+      if (max > 0) {
+        nav.scrollTop = Math.min(max, Math.max(0, nav.scrollTop + e.deltaY));
+        sync();
+        show();
+        scheduleHide();
+      }
+    };
+
+    sidebar.addEventListener("wheel", onWheel, { passive: false });
+    return () => sidebar.removeEventListener("wheel", onWheel);
+  }, [scheduleHide, show, sync]);
+
   const scrollToClientY = useCallback(
     (clientY: number) => {
       const nav = navRef.current;

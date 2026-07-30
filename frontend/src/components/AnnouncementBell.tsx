@@ -7,7 +7,7 @@ import { MarkdownBody } from "./MarkdownBody";
 import { ModalOverlay } from "./ModalPortal";
 
 const KIND_LABEL: Record<string, string> = {
-  notice: "测试通告",
+  notice: "系统公告",
   changelog: "更新日志",
 };
 

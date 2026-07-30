@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { ApiError } from "../api/client";
 import {
   getAdminExperiments,
+  getOpsOverview,
   moveExperiment,
   patchExperiment,
   patchScene,
   type AdminExperiment,
   type AdminScene,
+  type OpsSceneRow,
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
 import { useToast } from "../context/ToastContext";
+import { AdminPagesPage } from "./AdminPagesPage";
 
 type SceneForm = {
   title: string;
@@ -21,6 +25,23 @@ type SceneForm = {
   enabled: boolean;
   required: boolean;
 };
+
+type EditTab =
+  | "basic"
+  | "flow"
+  | "content"
+  | "rules"
+  | "scope"
+  | "publish";
+
+const EDIT_TABS: { id: EditTab; label: string }[] = [
+  { id: "basic", label: "基础信息" },
+  { id: "flow", label: "实验流程" },
+  { id: "content", label: "页面内容" },
+  { id: "rules", label: "匹配与规则" },
+  { id: "scope", label: "开放范围" },
+  { id: "publish", label: "发布与预览" },
+];
 
 function formFromScene(s: AdminScene): SceneForm {
   return {
@@ -35,10 +56,12 @@ function formFromScene(s: AdminScene): SceneForm {
   };
 }
 
+/** 统一状态：草稿 / 开放 / 暂停 / 归档 */
 function experimentStatusLabel(status: string): string {
-  if (status === "active") return "已开放";
-  if (status === "archived") return "已归档";
-  return "已暂停";
+  if (status === "active") return "开放";
+  if (status === "archived") return "归档";
+  if (status === "draft") return "暂停";
+  return status || "草稿";
 }
 
 function experimentStatusBadgeClass(status: string): string {
@@ -47,27 +70,88 @@ function experimentStatusBadgeClass(status: string): string {
   return "warn";
 }
 
+function sceneRunLabel(enabled: boolean, expStatus: string): string {
+  if (expStatus === "archived") return "归档";
+  if (expStatus !== "active") return "暂停";
+  return enabled ? "开放" : "暂停";
+}
+
 type Props = {
-  /** 保存后进入演示模式并打开博弈页，便于完整体验 */
   onViewParticipant?: () => void | Promise<void>;
 };
+
+function MoreMenu({
+  busy,
+  children,
+}: {
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  return (
+    <div className="row-more" ref={ref}>
+      <button
+        type="button"
+        className="secondary row-more-btn"
+        disabled={busy}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+        title="更多操作"
+      >
+        <MoreHorizontal size={16} strokeWidth={2} aria-hidden />
+        更多
+      </button>
+      {open ? (
+        <div className="row-more-menu" role="menu" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function AdminExperimentsPage({ onViewParticipant }: Props) {
   const { toast } = useToast();
   const [items, setItems] = useState<AdminExperiment[]>([]);
+  const [opsScenes, setOpsScenes] = useState<OpsSceneRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editScene, setEditScene] = useState<AdminScene | null>(null);
   const [editExp, setEditExp] = useState<AdminExperiment | null>(null);
   const [form, setForm] = useState<SceneForm | null>(null);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+  const [editTab, setEditTab] = useState<EditTab>("basic");
 
-  async function load() {
-    setLoading(true);
+  const opsById = useMemo(() => {
+    const m = new Map<number, OpsSceneRow>();
+    opsScenes.forEach((s) => m.set(s.scene_id, s));
+    return m;
+  }, [opsScenes]);
+
+  async function load(opts?: { silent?: boolean }) {
+    const silent = opts?.silent === true;
+    if (!silent) setLoading(true);
     try {
-      setItems(await getAdminExperiments());
+      const [exps, ops] = await Promise.all([
+        getAdminExperiments(),
+        getOpsOverview().catch(() => null),
+      ]);
+      setItems(exps);
+      setOpsScenes(ops?.scenes ?? []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -78,11 +162,12 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     });
   }, [toast]);
 
+  /** 操作后静默刷新，避免整表进入 loading 造成「页面刷新」感 */
   async function run(fn: () => Promise<unknown>, okMsg: string) {
     setBusy(true);
     try {
       await fn();
-      await load();
+      await load({ silent: true });
       toast(okMsg);
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "操作失败");
@@ -91,11 +176,56 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     }
   }
 
+  function patchSceneInList(scene: AdminScene) {
+    setItems((prev) =>
+      prev.map((exp) => ({
+        ...exp,
+        scenes: exp.scenes.map((s) => (s.id === scene.id ? { ...s, ...scene } : s)),
+      })),
+    );
+    setOpsScenes((prev) =>
+      prev.map((row) =>
+        row.scene_id === scene.id ? { ...row, open: scene.enabled } : row,
+      ),
+    );
+  }
+
+  async function toggleSceneOpen(scene: AdminScene, expStatus: string) {
+    if (busy) return;
+    if (expStatus === "archived") {
+      toast("实验已归档，无法单独开放或暂停场景");
+      return;
+    }
+    setBusy(true);
+    const nextEnabled = !scene.enabled;
+    // 先本地切换，请求失败再回滚
+    patchSceneInList({ ...scene, enabled: nextEnabled });
+    try {
+      const saved = await patchScene(scene.id, { enabled: nextEnabled });
+      patchSceneInList(saved);
+      toast(nextEnabled ? "已开放" : "已暂停");
+    } catch (e) {
+      patchSceneInList(scene);
+      toast(e instanceof ApiError ? e.message : "操作失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function previewParticipant() {
+    if (!onViewParticipant) {
+      toast("当前无法进入预览参与端，请从侧栏底部进入");
+      return;
+    }
+    void onViewParticipant();
+  }
+
   function openEdit(exp: AdminExperiment, scene: AdminScene) {
     setEditExp(exp);
     setEditScene(scene);
     setForm(formFromScene(scene));
     setPreviewMode("desktop");
+    setEditTab("basic");
   }
 
   function closeEdit() {
@@ -112,7 +242,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     }
     setBusy(true);
     try {
-      await patchScene(editScene.id, {
+      const saved = await patchScene(editScene.id, {
         title: form.title.trim(),
         short_desc: form.short_desc,
         option_a: form.option_a,
@@ -122,7 +252,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
         enabled: form.enabled,
         required: form.required,
       });
-      await load();
+      patchSceneInList(saved);
       toast("场景已保存");
       closeEdit();
       if (thenViewParticipant && onViewParticipant) {
@@ -133,6 +263,10 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function duplicateSceneHint(scene: AdminScene) {
+    toast(`「${scene.title}」复制需后端支持，当前请手动新建后粘贴文案`);
   }
 
   const rounds = editExp?.rounds_per_scene ?? 10;
@@ -152,103 +286,176 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
             <p>
               {editScene.scene_key}
               {editExp ? ` · ${editExp.title}` : ""}
-              。左侧修改，右侧即时预览参与端效果。
+              。按页签组织配置；保存后可预览参与端。
             </p>
           </div>
         </section>
 
+        <div className="editor-tabs" role="tablist">
+          {EDIT_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={editTab === t.id}
+              className={editTab === t.id ? "active" : ""}
+              onClick={() => setEditTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
         <section className="card editor-workspace">
           <div className="scene-editor-body editor-split">
             <div className="scene-editor-form cms-form">
-              <label className="field">
-                场景标题
-                <input
-                  value={form.title}
-                  onChange={(e) => setForm((f) => (f ? { ...f, title: e.target.value } : f))}
-                />
-              </label>
-              <label className="field">
-                简介
-                <textarea
-                  rows={3}
-                  value={form.short_desc}
-                  onChange={(e) =>
-                    setForm((f) => (f ? { ...f, short_desc: e.target.value } : f))
-                  }
-                />
-              </label>
-              <div className="cms-option-grid">
-                <label className="field">
-                  选项 A 名称
-                  <input
-                    value={form.option_a}
-                    onChange={(e) =>
-                      setForm((f) => (f ? { ...f, option_a: e.target.value } : f))
-                    }
-                  />
-                </label>
-                <label className="field">
-                  选项 B 名称
-                  <input
-                    value={form.option_b}
-                    onChange={(e) =>
-                      setForm((f) => (f ? { ...f, option_b: e.target.value } : f))
-                    }
-                  />
-                </label>
-              </div>
-              <label className="field">
-                选项 A 说明
-                <textarea
-                  rows={3}
-                  value={form.option_a_text}
-                  onChange={(e) =>
-                    setForm((f) => (f ? { ...f, option_a_text: e.target.value } : f))
-                  }
-                />
-              </label>
-              <label className="field">
-                选项 B 说明
-                <textarea
-                  rows={3}
-                  value={form.option_b_text}
-                  onChange={(e) =>
-                    setForm((f) => (f ? { ...f, option_b_text: e.target.value } : f))
-                  }
-                />
-              </label>
-              <div className="scene-editor-checks">
-                <div className="scene-open-control scene-open-control-inline">
-                  <div className="scene-open-row">
-                    <span>参与端开放</span>
-                    <button
-                      type="button"
-                      className={`ym-switch${form.enabled ? " on" : ""}`}
-                      role="switch"
-                      aria-checked={form.enabled}
-                      onClick={() =>
-                        setForm((f) => (f ? { ...f, enabled: !f.enabled } : f))
+              {editTab === "basic" ? (
+                <>
+                  <label className="field">
+                    场景标题
+                    <input
+                      value={form.title}
+                      onChange={(e) => setForm((f) => (f ? { ...f, title: e.target.value } : f))}
+                    />
+                  </label>
+                  <label className="field">
+                    简介
+                    <textarea
+                      rows={3}
+                      value={form.short_desc}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, short_desc: e.target.value } : f))
                       }
-                    >
-                      <i />
-                    </button>
-                    <em className={form.enabled ? "ops-pill open" : "ops-pill closed"}>
-                      {form.enabled ? "已开放" : "未开放"}
-                    </em>
+                    />
+                  </label>
+                  <p className="ops-hint">场景标识：{editScene.scene_key}</p>
+                </>
+              ) : null}
+
+              {editTab === "flow" ? (
+                <>
+                  <p className="ops-hint">
+                    每场景轮次由所属实验统一配置，当前为 <b>{rounds}</b> 轮。
+                  </p>
+                  <label className="field">
+                    所属实验
+                    <input value={editExp?.title || "—"} disabled />
+                  </label>
+                  <label className="field">
+                    实验编码
+                    <input value={editExp?.code || "—"} disabled />
+                  </label>
+                  <p className="ops-hint">调整轮次请在列表中对该实验使用更多操作（若后续开放）。</p>
+                </>
+              ) : null}
+
+              {editTab === "content" ? (
+                <>
+                  <div className="cms-option-grid">
+                    <label className="field">
+                      选项 A 名称
+                      <input
+                        value={form.option_a}
+                        onChange={(e) =>
+                          setForm((f) => (f ? { ...f, option_a: e.target.value } : f))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      选项 B 名称
+                      <input
+                        value={form.option_b}
+                        onChange={(e) =>
+                          setForm((f) => (f ? { ...f, option_b: e.target.value } : f))
+                        }
+                      />
+                    </label>
                   </div>
-                  <p>关闭后，参与者将看不到该场景，也无法发起新的匹配。</p>
-                </div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={form.required}
-                    onChange={(e) =>
-                      setForm((f) => (f ? { ...f, required: e.target.checked } : f))
-                    }
-                  />
-                  必做场景
-                </label>
-              </div>
+                  <label className="field">
+                    选项 A 说明
+                    <textarea
+                      rows={3}
+                      value={form.option_a_text}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, option_a_text: e.target.value } : f))
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    选项 B 说明
+                    <textarea
+                      rows={3}
+                      value={form.option_b_text}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, option_b_text: e.target.value } : f))
+                      }
+                    />
+                  </label>
+                </>
+              ) : null}
+
+              {editTab === "rules" ? (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={form.required}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, required: e.target.checked } : f))
+                      }
+                    />
+                    必做场景
+                  </label>
+                  <p className="ops-hint">
+                    必做场景需完成后方可推进实验流程；选做场景可跳过。匹配仍为真人同步对局。
+                  </p>
+                </>
+              ) : null}
+
+              {editTab === "scope" ? (
+                <>
+                  <div className="scene-open-control scene-open-control-inline">
+                    <div className="scene-open-row">
+                      <span>参与端开放</span>
+                      <button
+                        type="button"
+                        className={`ym-switch${form.enabled ? " on" : ""}`}
+                        role="switch"
+                        aria-checked={form.enabled}
+                        onClick={() =>
+                          setForm((f) => (f ? { ...f, enabled: !f.enabled } : f))
+                        }
+                      >
+                        <i />
+                      </button>
+                      <em className={form.enabled ? "ops-pill open" : "ops-pill closed"}>
+                        {form.enabled ? "开放" : "暂停"}
+                      </em>
+                    </div>
+                    <p>
+                      暂停后，参与者看不到该场景，也无法发起新匹配；已在进行的对局仍可继续。这与实验「归档」不同。
+                    </p>
+                  </div>
+                  <p className="ops-hint">
+                    实验级状态：{experimentStatusLabel(editExp?.status || "draft")}
+                    （开放 / 暂停控制运行；归档表示生命周期结束）
+                  </p>
+                </>
+              ) : null}
+
+              {editTab === "publish" ? (
+                <>
+                  <p className="ops-hint">
+                    保存修改后，可用下方「保存并预览参与端」进入完整参与流程（不产生正式数据）。
+                    右侧为即时卡片预览，无需先保存。
+                  </p>
+                  <ul className="ops-hint" style={{ margin: 0, paddingLeft: 18 }}>
+                    <li>场景运行状态：{form.enabled ? "开放" : "暂停"}</li>
+                    <li>实验状态：{experimentStatusLabel(editExp?.status || "draft")}</li>
+                    <li>必做：{form.required ? "是" : "否"}</li>
+                  </ul>
+                </>
+              ) : null}
             </div>
 
             <aside className="scene-editor-preview">
@@ -280,7 +487,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                   data-no={editScene.no}
                 >
                   <span className="scenario-status">
-                    {form.enabled ? "① 从此场景开始" : "未开放"}
+                    {form.enabled ? "① 从此场景开始" : "暂停"}
                   </span>
                   <h3>{form.title || "场景标题"}</h3>
                   <p>{form.short_desc || "场景简介将显示在这里"}</p>
@@ -295,7 +502,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                     type="button"
                     tabIndex={-1}
                   >
-                    {form.enabled ? "开始唯一一次匹配 →" : "场景未开放"}
+                    {form.enabled ? "开始唯一一次匹配 →" : "场景已暂停"}
                   </button>
                 </article>
 
@@ -332,11 +539,17 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
               <button
                 className="primary"
                 type="button"
-                disabled={busy || !onViewParticipant}
-                onClick={() => saveScene(true)}
-                title="保存后进入演示模式查看博弈页"
+                disabled={busy}
+                onClick={() => {
+                  if (!onViewParticipant) {
+                    toast("当前无法进入预览参与端，请从侧栏底部进入");
+                    return;
+                  }
+                  void saveScene(true);
+                }}
+                title="保存后进入预览参与端"
               >
-                保存并查看参与端
+                保存并预览参与端
               </button>
             </div>
           </div>
@@ -349,10 +562,10 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     <div className="page">
       <section className="hero card">
         <div>
-          <div className="eyebrow">实验运营</div>
+          <div className="eyebrow">实验管理</div>
           <h2 className="shell-title-dup">场景管理</h2>
           <p>
-            在同一处开关场景、编辑文案，并用右侧实时预览确认参与端看到的内容。完整走流程仍可用顶栏「演示模式」。
+            配置实验场景文案、开放状态与参与端展示。侧栏底部可「预览参与端」完整走流程。
           </p>
         </div>
       </section>
@@ -361,7 +574,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
         <div className="tablehead">
           <h3>实验与场景</h3>
           <span style={{ fontSize: 12, color: "#999" }}>
-            暂停参与 ≠ 归档；场景开关只影响参与端是否可见
+            状态：草稿 / 开放 / 暂停 / 归档 · 暂停 ≠ 归档
           </span>
         </div>
         <div className="manage-list">
@@ -384,20 +597,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                     {experimentStatusLabel(exp.status)}
                   </span>
                   <div className="actions">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => run(() => moveExperiment(exp.id, -1), "已上移")}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => run(() => moveExperiment(exp.id, 1), "已下移")}
-                    >
-                      ↓
-                    </button>
                     {exp.status === "archived" ? (
                       <button
                         type="button"
@@ -405,37 +604,55 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                         onClick={() =>
                           run(
                             () => patchExperiment(exp.id, { status: "active" }),
-                            "已重新开放参与",
+                            "已重新开放",
                           )
                         }
                       >
-                        开放参与
+                        开放
                       </button>
                     ) : (
-                      <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            () =>
+                              patchExperiment(exp.id, {
+                                status: exp.status === "active" ? "draft" : "active",
+                              }),
+                            exp.status === "active" ? "已暂停" : "已开放",
+                          )
+                        }
+                      >
+                        {exp.status === "active" ? "暂停" : "开放"}
+                      </button>
+                    )}
+                    <MoreMenu busy={busy}>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => run(() => moveExperiment(exp.id, -1), "已上移")}
+                      >
+                        上移
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => run(() => moveExperiment(exp.id, 1), "已下移")}
+                      >
+                        下移
+                      </button>
+                      {exp.status !== "archived" ? (
                         <button
                           type="button"
+                          role="menuitem"
+                          className="danger"
                           disabled={busy}
-                          onClick={() =>
-                            run(
-                              () =>
-                                patchExperiment(exp.id, {
-                                  status: exp.status === "active" ? "draft" : "active",
-                                }),
-                              exp.status === "active" ? "已暂停参与" : "已开放参与",
-                            )
-                          }
-                        >
-                          {exp.status === "active" ? "暂停参与" : "开放参与"}
-                        </button>
-                        <button
-                          type="button"
-                          className="del"
-                          disabled={busy}
-                          title="归档表示实验正式结束，与暂停不同"
                           onClick={() => {
                             const ok = window.confirm(
-                              "确定归档该实验？\n\n归档后参与端不可新开局；这与「暂停参与」不同，归档表示实验正式结束。",
+                              "确定归档该实验？\n\n归档后参与端不可新开局；这与「暂停」不同，归档表示实验正式结束。",
                             );
                             if (!ok) return;
                             run(() => patchExperiment(exp.id, { status: "archived" }), "已归档");
@@ -443,71 +660,95 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                         >
                           归档
                         </button>
-                      </>
-                    )}
+                      ) : null}
+                    </MoreMenu>
                   </div>
                 </div>
 
-                <div className="scene-manage-list">
-                  {exp.scenes.map((s) => (
-                    <div className="scene-manage-card" key={s.id}>
-                      <div className="scene-manage-main">
-                        <b>
-                          场景{s.no}：{s.title}
-                        </b>
-                        <small>
-                          {s.short_desc.slice(0, 72)}
-                          {s.short_desc.length > 72 ? "…" : ""}
-                        </small>
-                        <div className="scene-manage-tags">
-                          <em className={s.enabled ? "ops-pill open" : "ops-pill closed"}>
-                            {s.enabled ? "已开放" : "未开放"}
-                          </em>
-                          <em className="ops-pill health-good">{s.required ? "必做" : "选做"}</em>
-                        </div>
-                      </div>
-                      <div className="scene-manage-side">
-                        <div className="scene-open-control">
-                          <div className="scene-open-row">
-                            <span>参与端开放</span>
-                            <button
-                              type="button"
-                              className={`ym-switch${s.enabled ? " on" : ""}`}
-                              role="switch"
-                              aria-checked={s.enabled}
-                              disabled={busy}
-                              title={s.enabled ? "关闭后参与端不可见" : "开启后参与端可见"}
-                              onClick={() =>
-                                run(
-                                  () => patchScene(s.id, { enabled: !s.enabled }),
-                                  s.enabled ? "已关闭参与端开放" : "已开启参与端开放",
-                                )
-                              }
-                            >
-                              <i />
-                            </button>
+                <div className="scene-manage-table">
+                  <div className="scene-manage-head">
+                    <span>场景名称</span>
+                    <span>状态</span>
+                    <span>参与</span>
+                    <span>完成率</span>
+                    <span>负责人</span>
+                    <span>操作</span>
+                  </div>
+                  <div className="scene-manage-list">
+                    {exp.scenes.map((s) => {
+                      const ops = opsById.get(s.id);
+                      return (
+                        <div className="scene-manage-row" key={s.id}>
+                          <div className="scene-manage-main">
+                            <b>
+                              场景{s.no}：{s.title}
+                            </b>
+                            <small>
+                              {s.short_desc.slice(0, 56)}
+                              {s.short_desc.length > 56 ? "…" : ""}
+                              {s.required ? " · 必做" : " · 选做"}
+                            </small>
                           </div>
-                          <p>
-                            关闭后，参与者将看不到该场景，也无法发起新的匹配；已在进行的对局仍可继续。后台仍可编辑。
-                          </p>
+                          <em
+                            className={
+                              sceneRunLabel(s.enabled, exp.status) === "开放"
+                                ? "ops-pill open"
+                                : "ops-pill closed"
+                            }
+                          >
+                            {sceneRunLabel(s.enabled, exp.status)}
+                          </em>
+                          <span>{ops ? ops.participants : "—"}</span>
+                          <span>{ops ? `${ops.completion_rate}%` : "—"}</span>
+                          <span>—</span>
+                          <div className="scene-manage-ops">
+                            <button
+                              className="primary"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => openEdit(exp, s)}
+                            >
+                              编辑
+                            </button>
+                            <MoreMenu busy={busy}>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={busy}
+                                onClick={() => previewParticipant()}
+                              >
+                                预览参与端
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={busy}
+                                onClick={() => duplicateSceneHint(s)}
+                              >
+                                复制
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={busy}
+                                onClick={() => toggleSceneOpen(s, exp.status)}
+                              >
+                                {s.enabled ? "暂停" : "开放"}
+                              </button>
+                            </MoreMenu>
+                          </div>
                         </div>
-                        <button
-                          className="primary"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => openEdit(exp, s)}
-                        >
-                          编辑
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ))
           )}
         </div>
       </section>
+
+      <AdminPagesPage embedded />
     </div>
   );
 }

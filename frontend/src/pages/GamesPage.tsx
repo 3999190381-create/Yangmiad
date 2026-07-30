@@ -7,7 +7,9 @@ import type { Personality } from "../api/survey";
 import { useDemo } from "../context/DemoContext";
 import { useToast } from "../context/ToastContext";
 import { LabLoader } from "../components/LabLoader";
+import { PersonalityPortrait } from "../components/PersonalityPortrait";
 import { useSiteContent } from "../hooks/useSite";
+import { dimensionsFromScores } from "../lib/personalityMeta";
 
 type Stage = "lobby" | "comprehension" | "scenes" | "matching" | "matched" | "pvp";
 
@@ -79,6 +81,17 @@ export function GamesPage() {
   const matchFlashTimer = useRef<number | null>(null);
   const zeroPollKey = useRef("");
   const matchNotifiedId = useRef<number | null>(null);
+  const matchFetchRef = useRef<{ id: number; promise: Promise<PvpMatch> } | null>(null);
+
+  const fetchMatchOnce = useCallback((id: number) => {
+    const cur = matchFetchRef.current;
+    if (cur && cur.id === id) return cur.promise;
+    const promise = gamesApi.getPvpMatch(id).finally(() => {
+      if (matchFetchRef.current?.promise === promise) matchFetchRef.current = null;
+    });
+    matchFetchRef.current = { id, promise };
+    return promise;
+  }, []);
 
   const waitSec = useElapsedSeconds(stage === "matching");
   const syncKey = pvp ? `${pvp.id}-${pvp.current_round}-${pvp.round_deadline ?? ""}` : "";
@@ -189,7 +202,7 @@ export function GamesPage() {
       if (running) return;
       running = true;
       try {
-        const m = await gamesApi.getPvpMatch(matchId);
+        const m = await fetchMatchOnce(matchId);
         if (!cancelled) {
           if (m.id !== matchId) {
             lastHistLen.current = 0;
@@ -224,7 +237,7 @@ export function GamesPage() {
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [demoMode, stage, pvp?.id, pvp?.status, reload, bindScene, enterMatchedFlash, toast]);
+  }, [demoMode, stage, pvp?.id, pvp?.status, reload, bindScene, enterMatchedFlash, toast, fetchMatchOnce]);
 
   // 轮次结算 / 超时提示
   useEffect(() => {
@@ -241,7 +254,7 @@ export function GamesPage() {
     lastHistLen.current = len;
   }, [pvp, stage, toast]);
 
-  // 倒计时归零时立刻拉一次，尽快触发超时结算
+  // 倒计时归零时立刻拉一次；与轮询共用同一请求，避免双拉
   useEffect(() => {
     if (demoMode) return;
     if (stage !== "pvp" || !pvp || pvp.status !== "playing") return;
@@ -249,14 +262,14 @@ export function GamesPage() {
     const key = `${pvp.id}-${pvp.current_round}`;
     if (zeroPollKey.current === key) return;
     zeroPollKey.current = key;
-    gamesApi
-      .getPvpMatch(pvp.id)
+    const matchId = pvp.id;
+    fetchMatchOnce(matchId)
       .then((m) => {
         setPvp(m);
         bindScene(m);
       })
       .catch(() => undefined);
-  }, [demoMode, secondsLeft, stage, pvp, bindScene]);
+  }, [demoMode, secondsLeft, stage, pvp, bindScene, fetchMatchOnce]);
 
   async function enterStag() {
     if (!progress?.unlock_games) {
@@ -265,7 +278,7 @@ export function GamesPage() {
           ? "本次问卷未达到真人博弈的数据质量要求"
           : !progress?.survey_done
             ? demoMode
-              ? "请先在演示模式中提交问卷"
+              ? "请先在预览参与端中提交问卷"
               : "请先完成 BFI-44 问卷"
             : progress?.experiment_status !== "active"
               ? "实验暂未开放"
@@ -299,7 +312,10 @@ export function GamesPage() {
   }
 
   async function checkComprehension() {
-    if (!comprehension) return;
+    if (!comprehension) {
+      toast("理解检查题目尚未加载完成，请稍后重试");
+      return;
+    }
     const missing = comprehension.questions.find(
       (question) => !comprehensionAnswers[question.question_id],
     );
@@ -326,6 +342,21 @@ export function GamesPage() {
   }
 
   async function startPvp(s: Scene) {
+    if (!demoMode && progress) {
+      if (progress.all_done) {
+        toast("正式实验已完成，不能再次匹配");
+        return;
+      }
+      if (progress.participation_locked && !progress.active_match_id) {
+        toast("该账号已经使用过真人实验资格，不能再次匹配");
+        return;
+      }
+      const firstRequired = progress.scenes.find((x) => x.required) || progress.scenes[0];
+      if (firstRequired && s.scene_key !== firstRequired.scene_key) {
+        toast("请从第一个必做场景开始；其余场景会在完成后自动进入");
+        return;
+      }
+    }
     setBusy(true);
     setScene(s);
     lastHistLen.current = 0;
@@ -474,10 +505,17 @@ export function GamesPage() {
           <article className={`game card ${progress?.unlock_games ? "" : "locked"}`}>
             <div className="art prison">
               <span>01 · 囚徒困境</span>
-              <div className="bars">
-                {Array.from({ length: 5 }, (_, i) => (
-                  <i key={i} />
-                ))}
+              <div className="art-motif prison-motif" aria-hidden>
+                <b className="art-glow" />
+                <div className="bars">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
+                <em className="prison-balance">
+                  <i />
+                  <i />
+                </em>
               </div>
             </div>
             <div className="gamebody">
@@ -496,7 +534,18 @@ export function GamesPage() {
           <article className={`game card ${progress?.unlock_games ? "" : "locked"}`}>
             <div className="art stag">
               <span>02 · 猎鹿博弈</span>
-              <div className="forest" />
+              <div className="art-motif stag-motif" aria-hidden>
+                <b className="art-glow" />
+                <i className="stag-hill" />
+                <i className="stag-tree t1" />
+                <i className="stag-tree t2" />
+                <i className="stag-tree t3" />
+                <em className="stag-balance">
+                  <i />
+                  <i />
+                </em>
+                <i className="stag-mark" />
+              </div>
             </div>
             <div className="gamebody">
               <span>{demoMode ? "协调博弈 · 演示机器人" : "协调博弈 · 真人匹配"}</span>
@@ -651,7 +700,7 @@ export function GamesPage() {
             </b>
             <small>
               {demoMode
-                ? "演示模式 · 可重复 · 不写入正式实验数据"
+                ? "预览参与端 · 可重复 · 不写入正式实验数据"
                 : "一次匹配 · 同一对手 · 两个场景连续完成 · 不允许重复参加"}
             </small>
           </div>
@@ -662,9 +711,6 @@ export function GamesPage() {
         <div className="scene-grid">
           {progress.scenes.map((s) => {
             const isFirstRequired = s.scene_key === firstRequiredScene?.scene_key;
-            const canEnter = demoMode
-              ? true
-              : isFirstRequired && !progress.all_done && !cannotResume;
             return (
             <article
               key={s.scene_key}
@@ -696,7 +742,7 @@ export function GamesPage() {
               <button
                 className="primary"
                 type="button"
-                disabled={busy || !canEnter}
+                disabled={busy}
                 onClick={() => startPvp(s)}
               >
                 {demoMode
@@ -787,15 +833,6 @@ export function GamesPage() {
 
   if (stage === "pvp" && scene && pvp) {
     if (pvp.status === "finished") {
-      const dims = finishPersonality
-        ? [
-            { name: "开放性", score: finishPersonality.o },
-            { name: "尽责性", score: finishPersonality.c },
-            { name: "外向性", score: finishPersonality.e },
-            { name: "宜人性", score: finishPersonality.a },
-            { name: "情绪敏感", score: finishPersonality.n },
-          ]
-        : [];
       return (
         <div className="page page-soft-in">
           <section className="finish card">
@@ -820,30 +857,11 @@ export function GamesPage() {
             {finishPersonalityLoading ? (
               <p className="finish-personality-loading">正在生成你的人格反馈…</p>
             ) : finishPersonality ? (
-              <>
-                <h3>你的人格倾向</h3>
-                <p className="finish-personality-summary">{finishPersonality.summary_label}</p>
-                <p className="finish-personality-note">
-                  各维度得分为 1–5 分（由问卷题项换算）。结果用于解释博弈中的决策倾向，不代表能力高低。
-                </p>
-                <div className="finish-personality-grid">
-                  {dims.map((d) => {
-                    const pct = Math.max(0, Math.min(100, (d.score / 5) * 100));
-                    return (
-                      <article key={d.name} className="finish-personality-item">
-                        <div className="finish-personality-item-head">
-                          <b>{d.name}</b>
-                          <strong>{d.score.toFixed(1)}</strong>
-                        </div>
-                        <div className="finish-personality-bar" aria-hidden>
-                          <i style={{ width: `${pct}%` }} />
-                        </div>
-                        <small>{Math.round(pct)} 分（百分制参考）</small>
-                      </article>
-                    );
-                  })}
-                </div>
-              </>
+              <PersonalityPortrait
+                summaryLabel={finishPersonality.summary_label}
+                dimensions={dimensionsFromScores(finishPersonality)}
+                note="各维度得分为 1–5 分（由问卷题项换算）。结果用于解释博弈中的决策倾向，不代表能力高低。"
+              />
             ) : (
               <p className="finish-personality-loading">
                 人格反馈暂未解锁。请稍后再到「BFI-44 问卷」页查看；若仍看不到，请联系实验管理员。

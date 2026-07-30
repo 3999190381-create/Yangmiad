@@ -21,15 +21,15 @@ import { useToast } from "../context/ToastContext";
 type Tab = "announcements" | "blocks";
 
 const BLOCK_LABELS: Record<string, string> = {
-  "bfi.intro": "BFI 理论导读",
-  "bfi.survey_hero": "BFI 作答页导语",
-  "games.lobby": "博弈大厅",
-  "rank.hero": "排行榜导语",
-  "announcement.banner": "平台公告横幅",
+  "bfi.intro": "BFI 理论导读（页面提示）",
+  "bfi.survey_hero": "BFI 作答页导语（页面提示）",
+  "games.lobby": "博弈大厅（页面提示）",
+  "rank.hero": "排行榜导语（页面提示）",
+  "announcement.banner": "平台公告横幅（系统公告相关）",
 };
 
 const KIND_LABEL: Record<string, string> = {
-  notice: "测试通告",
+  notice: "系统公告",
   changelog: "更新日志",
 };
 
@@ -77,8 +77,9 @@ export function AdminContentPage() {
     });
   }
 
-  async function load() {
-    setLoading(true);
+  async function load(opts?: { silent?: boolean }) {
+    const silent = opts?.silent === true;
+    if (!silent) setLoading(true);
     try {
       const [b, anns, ver] = await Promise.all([
         getAdminContentBlocks(),
@@ -90,7 +91,7 @@ export function AdminContentPage() {
       setAppVersion(ver.version);
       setVersionDraft(ver.version);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -141,7 +142,7 @@ export function AdminContentPage() {
     try {
       await patchAdminContentBlock(editBlock.id, { title, body });
       setEditBlock(null);
-      await load();
+      await load({ silent: true });
       toast("内容已保存");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "保存失败");
@@ -177,7 +178,7 @@ export function AdminContentPage() {
         toast("公告已保存");
       }
       closeAnnModal();
-      await load();
+      await load({ silent: true });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "保存失败");
     } finally {
@@ -190,7 +191,7 @@ export function AdminContentPage() {
     setBusy(true);
     try {
       await deleteAdminAnnouncement(a.id);
-      await load();
+      await load({ silent: true });
       toast("已删除");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "删除失败");
@@ -248,8 +249,8 @@ export function AdminContentPage() {
                     }))
                   }
                 >
-                  <option value="notice">测试通告</option>
-                  <option value="changelog">更新日志</option>
+                  <option value="notice">系统公告（顶栏铃铛）</option>
+                  <option value="changelog">更新日志（顶栏铃铛）</option>
                 </select>
               </label>
               <label className="field">
@@ -421,8 +422,10 @@ export function AdminContentPage() {
       <section className="hero card">
         <div>
           <div className="eyebrow">内容管理</div>
-          <h2 className="shell-title-dup">内容管理</h2>
-          <p>发布测试通告与更新日志，并编辑问卷说明、大厅等平台文案。场景文案请到「场景管理」。</p>
+          <h2 className="shell-title-dup">公告与公共文案</h2>
+          <p>
+            系统公告通过顶栏铃铛展示；页面提示展示在对应实验页面内。场景选项文案请到「场景管理」。
+          </p>
         </div>
       </section>
 
@@ -446,8 +449,14 @@ export function AdminContentPage() {
           <button
             className="primary"
             type="button"
-            disabled={busy || loading || versionDraft.trim() === appVersion}
-            onClick={() => saveAppVersion()}
+            disabled={busy || loading}
+            onClick={() => {
+              if (versionDraft.trim() === appVersion) {
+                toast("版本号未修改");
+                return;
+              }
+              void saveAppVersion();
+            }}
           >
             保存版本号
           </button>
@@ -460,21 +469,21 @@ export function AdminContentPage() {
           className={tab === "announcements" ? "active" : ""}
           onClick={() => setTab("announcements")}
         >
-          公告栏
+          系统公告
         </button>
         <button
           type="button"
           className={tab === "blocks" ? "active" : ""}
           onClick={() => setTab("blocks")}
         >
-          平台文案
+          页面提示与公共文案
         </button>
       </div>
 
       {tab === "announcements" && (
         <section className="card">
           <div className="tablehead">
-            <h3>测试通告 / 更新日志</h3>
+            <h3>系统公告（顶栏铃铛）</h3>
             <button className="primary" type="button" onClick={openCreateAnn}>
               新建公告
             </button>
@@ -525,9 +534,9 @@ export function AdminContentPage() {
       {tab === "blocks" && (
         <section className="card">
           <div className="tablehead">
-            <h3>内容块</h3>
+            <h3>页面提示与公共文案</h3>
             <span style={{ fontSize: 12, color: "#999" }}>
-              横幅公告与页面固定文案；修改后参与端立即生效
+              展示在对应实验页面内，与顶栏系统公告分开管理
             </span>
           </div>
           <div className="manage-list">

@@ -15,8 +15,8 @@ type ExportCard = {
 const CARDS: ExportCard[] = [
   {
     kind: "users",
-    title: "用户层",
-    layer: "users",
+    title: "参与者层",
+    layer: "participants",
     defaultName: "users",
     summary: "每位参与者一行：账号信息、问卷完成与质量状态、大五人格得分与摘要、博弈场次与总分。",
     details: [
@@ -91,11 +91,10 @@ export function AdminExportPage() {
   return (
     <div className="page">
       <section className="export-hero card">
-        <div className="eyebrow">研究数据导出</div>
-        <h2>按数据层级下载分析文件</h2>
+        <div className="eyebrow">实验管理</div>
+        <h2 className="shell-title-dup">数据导出</h2>
         <p>
-          共四个导出块。点某一块后选择表格文件（中文可读）或原始数据文件。浏览器会弹出下载 /
-          另存为，无法指定服务器上的文件夹。
+          按数据类型导出分析文件。导出前请确认格式、文件名与范围；全局运营请到「运营总览」。
         </p>
       </section>
 

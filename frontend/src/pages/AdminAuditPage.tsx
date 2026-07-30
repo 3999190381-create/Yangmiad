@@ -4,7 +4,7 @@ import { getAccountEvents, type AccountEvent } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
 import { useToast } from "../context/ToastContext";
 
-/** 总管：邀请码 / 子管等后台操作记录（与邀请码页拆开） */
+/** 总管：场景配置、参与者状态、权限与公告等后台操作记录 */
 export function AdminAuditPage() {
   const { toast } = useToast();
   const [events, setEvents] = useState<AccountEvent[]>([]);
@@ -32,11 +32,20 @@ export function AdminAuditPage() {
 
   return (
     <div className="page">
-      <div className="settings">
+      <section className="hero card">
+        <div>
+          <div className="eyebrow">系统</div>
+          <h2 className="shell-title-dup">操作记录</h2>
+          <p>
+            追踪场景配置、开放/暂停/归档、参与者状态、进度重置、权限与公告文案等变更。
+          </p>
+        </div>
+      </section>
+      <div className="settings" style={{ marginTop: 18 }}>
         <article className="setting card">
           <i>录</i>
           <h3>这是什么</h3>
-          <p>创建邀请码、分配、启停等操作会记在这里，方便事后核对，不是登录记录。</p>
+          <p>邀请码、子管、场景与公告等后台操作会记在这里，方便事后核对，不是登录记录。</p>
         </article>
       </div>
 

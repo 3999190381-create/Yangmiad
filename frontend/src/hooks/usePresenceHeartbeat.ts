@@ -9,6 +9,7 @@ const INTERVAL_MS = 25_000;
 export function usePresenceHeartbeat() {
   const { user } = useAuth();
   const timerRef = useRef<number | null>(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     const eligible = Boolean(user && !isStaff(user.role) && !user.is_debug);
@@ -22,10 +23,14 @@ export function usePresenceHeartbeat() {
 
     async function beat() {
       if (document.visibilityState === "hidden") return;
+      if (inFlight.current) return;
+      inFlight.current = true;
       try {
         await sendHeartbeat();
       } catch {
         /* 心跳失败不打扰用户 */
+      } finally {
+        inFlight.current = false;
       }
     }
 
