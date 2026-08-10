@@ -43,6 +43,16 @@ export type AdminUser = {
   quality_soft_flags: string[];
   quality_hard_exclusion: boolean;
   is_debug?: boolean;
+  full_name: string | null;
+  birth_date: string | null;
+  age: number | null;
+  gender: string | null;
+  major: string | null;
+  profile_review_status: string;
+  profile_review_note: string | null;
+  created_at: string | null;
+  survey_started_at: string | null;
+  survey_submitted_at: string | null;
 };
 
 export type SurveyQualityReview = {
@@ -59,6 +69,12 @@ export type SurveyQualityReview = {
   soft_flags: string[];
   review_status: string;
   review_reason: string | null;
+  started_at: string | null;
+  submitted_at: string | null;
+  duration_seconds: number | null;
+  click_count: number;
+  audit_events: Array<Record<string, string | number>>;
+  answers: Array<{ item_no: number; stem: string; value: number; answered_at: string | null }>;
 };
 
 export type AdminPersonality = {
@@ -91,6 +107,8 @@ export type AdminScene = {
   required: boolean;
   enabled: boolean;
   sort_order: number;
+  image_url: string | null;
+  draft_content: Partial<AdminScene> | null;
 };
 
 export type AdminExperiment = {
@@ -278,9 +296,12 @@ export function getTeamOverview() {
   return api<TeamOverview>("/api/v1/admin/stats/team-overview");
 }
 
-export function getAdminUsers(q?: string) {
-  const qs = q ? `?q=${encodeURIComponent(q)}` : "";
-  return api<{ total: number; items: AdminUser[] }>(`/api/v1/admin/users${qs}`);
+export function getAdminUsers(q?: string, page = 1, pageSize = 10) {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+  if (q) params.set("q", q);
+  return api<{ total: number; items: AdminUser[]; page: number; page_size: number; pages: number }>(
+    `/api/v1/admin/users?${params.toString()}`,
+  );
 }
 
 export function getAdminPersonality(userId: number) {
@@ -291,6 +312,13 @@ export function setUserStatus(userId: number, status: "active" | "disabled") {
   return api<{ ok: boolean }>(`/api/v1/admin/users/${userId}/status`, {
     method: "PATCH",
     json: { status },
+  });
+}
+
+export function reviewUserProfile(userId: number, status: "approved" | "rejected", note: string) {
+  return api<{ ok: boolean; status: string }>(`/api/v1/admin/users/${userId}/profile-review`, {
+    method: "PATCH",
+    json: { status, note },
   });
 }
 
@@ -354,6 +382,8 @@ export function patchScene(
     option_b?: string;
     option_a_text?: string;
     option_b_text?: string;
+    image_url?: string;
+    save_as_draft?: boolean;
   },
 ) {
   return api<AdminScene>(`/api/v1/admin/scenes/${id}`, {

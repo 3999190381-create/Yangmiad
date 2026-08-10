@@ -56,6 +56,8 @@ class SubmitSurveyRequest(BaseModel):
     diligence_answers: list[DiligenceAnswer] = Field(min_length=3, max_length=3)
     page_timings_seconds: dict[str, float] = Field(default_factory=dict)
     blur_count: int = Field(default=0, ge=0, le=10000)
+    click_count: int = Field(default=0, ge=0, le=100000)
+    audit_events: list[dict] = Field(default_factory=list, max_length=500)
     device_token: str | None = Field(default=None, max_length=128)
 
     @model_validator(mode="after")

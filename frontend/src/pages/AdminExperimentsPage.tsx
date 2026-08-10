@@ -22,6 +22,7 @@ type SceneForm = {
   option_b: string;
   option_a_text: string;
   option_b_text: string;
+  image_url: string;
   enabled: boolean;
   required: boolean;
 };
@@ -44,15 +45,17 @@ const EDIT_TABS: { id: EditTab; label: string }[] = [
 ];
 
 function formFromScene(s: AdminScene): SceneForm {
+  const content = { ...s, ...(s.draft_content ?? {}) };
   return {
-    title: s.title,
-    short_desc: s.short_desc,
-    option_a: s.option_a,
-    option_b: s.option_b,
-    option_a_text: s.option_a_text,
-    option_b_text: s.option_b_text,
-    enabled: s.enabled,
-    required: s.required,
+    title: content.title,
+    short_desc: content.short_desc,
+    option_a: content.option_a,
+    option_b: content.option_b,
+    option_a_text: content.option_a_text,
+    option_b_text: content.option_b_text,
+    image_url: content.image_url ?? "",
+    enabled: content.enabled,
+    required: content.required,
   };
 }
 
@@ -132,6 +135,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
   const [editExp, setEditExp] = useState<AdminExperiment | null>(null);
   const [form, setForm] = useState<SceneForm | null>(null);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+  const [editorMode, setEditorMode] = useState<"preview" | "edit">("preview");
   const [editTab, setEditTab] = useState<EditTab>("basic");
 
   const opsById = useMemo(() => {
@@ -225,6 +229,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     setEditScene(scene);
     setForm(formFromScene(scene));
     setPreviewMode("desktop");
+    setEditorMode("preview");
     setEditTab("basic");
   }
 
@@ -234,7 +239,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     setForm(null);
   }
 
-  async function saveScene(thenViewParticipant: boolean) {
+  async function saveScene(mode: "draft" | "publish", thenViewParticipant = false) {
     if (!editScene || !form) return;
     if (!form.title.trim()) {
       toast("请填写场景标题");
@@ -249,12 +254,14 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
         option_b: form.option_b,
         option_a_text: form.option_a_text,
         option_b_text: form.option_b_text,
+        image_url: form.image_url,
         enabled: form.enabled,
         required: form.required,
+        save_as_draft: mode === "draft",
       });
       patchSceneInList(saved);
-      toast("场景已保存");
-      closeEdit();
+      toast(mode === "draft" ? "草稿已保存，参与端不会同步刷新" : "场景已发布到参与端");
+      if (mode === "publish") closeEdit();
       if (thenViewParticipant && onViewParticipant) {
         await onViewParticipant();
       }
@@ -306,9 +313,31 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
           ))}
         </div>
 
+        <div className="editor-mode-tabs" role="tablist" aria-label="场景编辑模式">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={editorMode === "preview"}
+            className={editorMode === "preview" ? "active" : ""}
+            onClick={() => setEditorMode("preview")}
+          >
+            先预览
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={editorMode === "edit"}
+            className={editorMode === "edit" ? "active" : ""}
+            onClick={() => setEditorMode("edit")}
+          >
+            再编辑
+          </button>
+          {editScene.draft_content ? <span className="ops-pill closed">有未发布草稿</span> : null}
+        </div>
+
         <section className="card editor-workspace">
           <div className="scene-editor-body editor-split">
-            <div className="scene-editor-form cms-form">
+            <div className={`scene-editor-form cms-form${editorMode === "preview" ? " is-hidden" : ""}`}>
               {editTab === "basic" ? (
                 <>
                   <label className="field">
@@ -327,6 +356,18 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                         setForm((f) => (f ? { ...f, short_desc: e.target.value } : f))
                       }
                     />
+                  </label>
+                  <label className="field">
+                    场景提示图片 URL（可选）
+                    <input
+                      type="url"
+                      placeholder="https://example.com/scene.jpg"
+                      value={form.image_url}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, image_url: e.target.value } : f))
+                      }
+                    />
+                    <small>建议使用能帮助参与者理解情境的图片，避免纯装饰素材。</small>
                   </label>
                   <p className="ops-hint">场景标识：{editScene.scene_key}</p>
                 </>
@@ -458,7 +499,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
               ) : null}
             </div>
 
-            <aside className="scene-editor-preview">
+            <aside className={`scene-editor-preview${editorMode === "preview" ? " is-full" : ""}`}>
               <div className="scene-preview-toolbar">
                 <strong>参与端实时预览</strong>
                 <div className="scene-preview-modes">
@@ -486,6 +527,11 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                   className={`scenario-card card${form.enabled ? "" : " scene-preview-disabled"}`}
                   data-no={editScene.no}
                 >
+                  {form.image_url ? (
+                    <img className="scene-preview-image" src={form.image_url} alt={`${form.title || "场景"}提示`} />
+                  ) : (
+                    <div className="scene-image-placeholder">场景提示图片将在这里显示</div>
+                  )}
                   <span className="scenario-status">
                     {form.enabled ? "① 从此场景开始" : "暂停"}
                   </span>
@@ -532,9 +578,17 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                 className="secondary"
                 type="button"
                 disabled={busy}
-                onClick={() => saveScene(false)}
+                onClick={() => void saveScene("draft")}
               >
-                {busy ? "保存中…" : "保存修改"}
+                {busy ? "保存中…" : "保存草稿"}
+              </button>
+              <button
+                className="secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => void saveScene("publish")}
+              >
+                发布到参与端
               </button>
               <button
                 className="primary"
@@ -545,11 +599,11 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                     toast("当前无法进入预览参与端，请从侧栏底部进入");
                     return;
                   }
-                  void saveScene(true);
+                  void saveScene("publish", true);
                 }}
                 title="保存后进入预览参与端"
               >
-                保存并预览参与端
+                发布并查看参与端
               </button>
             </div>
           </div>
@@ -687,6 +741,8 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                               {s.short_desc.slice(0, 56)}
                               {s.short_desc.length > 56 ? "…" : ""}
                               {s.required ? " · 必做" : " · 选做"}
+                              {s.image_url ? " · 有提示图" : ""}
+                              {s.draft_content ? " · 有未发布草稿" : ""}
                             </small>
                           </div>
                           <em
@@ -708,7 +764,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                               disabled={busy}
                               onClick={() => openEdit(exp, s)}
                             >
-                              编辑
+                              预览 / 编辑
                             </button>
                             <MoreMenu busy={busy}>
                               <button

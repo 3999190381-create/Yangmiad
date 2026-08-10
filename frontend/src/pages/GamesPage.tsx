@@ -717,6 +717,7 @@ export function GamesPage() {
               className={`scenario-card card ${!demoMode && (s.completed || progress.all_done) ? "completed" : ""}`}
               data-no={s.no}
             >
+              {s.image_url ? <div className="scene-preview-image participant-scene-image"><img src={s.image_url} alt={`${s.title}场景示意图`} /></div> : null}
               <span className="scenario-status">
                 {demoMode
                   ? s.completed

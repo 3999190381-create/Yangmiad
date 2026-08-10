@@ -166,7 +166,7 @@ export default function App() {
   let content = null;
   switch (safeView) {
     case "bfi":
-      content = <BfiPage />;
+      content = <BfiPage onGoGames={() => setView("games")} onGoProfile={() => setView("profile")} />;
       break;
     case "games":
       content = <GamesPage />;

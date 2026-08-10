@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+from datetime import date
+
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -23,6 +25,13 @@ class UserOut(BaseModel):
     status: str
     is_debug: bool = False
     is_sudo: bool = False
+    full_name: str | None = None
+    birth_date: date | None = None
+    age: int | None = None
+    gender: str | None = None
+    major: str | None = None
+    profile_review_status: str = "incomplete"
+    profile_review_note: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -36,3 +45,20 @@ class TokenResponse(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=6, max_length=128)
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=64)
+    birth_date: date
+    gender: str = Field(pattern="^(female|male|non_binary|prefer_not_to_say)$")
+    major: str = Field(min_length=2, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_birth_date(self):
+        today = date.today()
+        age = today.year - self.birth_date.year - (
+            (today.month, today.day) < (self.birth_date.month, self.birth_date.day)
+        )
+        if age < 16 or age > 100:
+            raise ValueError("年龄需在 16–100 岁之间")
+        return self

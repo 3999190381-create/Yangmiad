@@ -7,6 +7,7 @@ import {
   getAdminUsers,
   getSurveyQualityReview,
   resetUserPassword,
+  reviewUserProfile,
   reviewSurveyQuality,
   setUserStatus,
   type AdminPersonality,
@@ -25,7 +26,7 @@ type StatusFilter = "all" | "active" | "disabled";
 type StageFilter = "all" | "survey_pending" | "survey_done" | "playing" | "quality";
 type SortKey = "nickname" | "stage" | "sessions" | "status";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 function stageOf(u: AdminUser): string {
   if (u.quality_review_status === "pending") return "质量待复核";
@@ -79,7 +80,7 @@ export function AdminUsersPage() {
     const seq = ++loadSeq.current;
     if (!silent) setLoading(true);
     try {
-      const u = await getAdminUsers(search);
+      const u = await getAdminUsers(search, 1, 1000);
       if (seq !== loadSeq.current) return;
       setUsers(u.items);
       setReady(true);
@@ -303,16 +304,36 @@ export function AdminUsersPage() {
     }
     setBusy(true);
     try {
-      const review = await reviewSurveyQuality(
+      await reviewSurveyQuality(
         qualityReviewUser.id,
         status,
         reviewReason.trim(),
       );
-      setQualityReview(review);
+      setQualityReview(await getSurveyQualityReview(qualityReviewUser.id));
       toast(status === "kept" ? "已复核为保留答卷" : "已复核为排除答卷");
       await load({ search: q || undefined, silent: true });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "复核失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitProfileReview(target: AdminUser, status: "approved" | "rejected") {
+    const note = status === "rejected"
+      ? window.prompt("请输入需要参与者修改的内容")?.trim() || ""
+      : "资料信息完整，审核通过";
+    if (status === "rejected" && note.length < 2) {
+      toast("退回修改时请填写审核意见");
+      return;
+    }
+    setBusy(true);
+    try {
+      await reviewUserProfile(target.id, status, note);
+      patchUserInList(target.id, { profile_review_status: status, profile_review_note: note });
+      toast(status === "approved" ? "个人资料已审核通过" : "已退回参与者修改");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "个人资料审核失败");
     } finally {
       setBusy(false);
     }
@@ -662,6 +683,17 @@ export function AdminUsersPage() {
                   </p>
                 </article>
                 <article className="score-card">
+                  <div className="score-title"><b>个人资料</b></div>
+                  <p>
+                    姓名：{detail.full_name || "未填写"}<br />
+                    年龄：{detail.age ?? "—"} · 出生日期：{detail.birth_date || "—"}<br />
+                    性别：{detail.gender || "—"}<br />
+                    专业：{detail.major || "—"}<br />
+                    审核状态：{detail.profile_review_status || "incomplete"}
+                    {detail.profile_review_note ? <><br />审核意见：{detail.profile_review_note}</> : null}
+                  </p>
+                </article>
+                <article className="score-card">
                   <div className="score-title">
                     <b>数据质量</b>
                   </div>
@@ -697,6 +729,8 @@ export function AdminUsersPage() {
               )}
 
               <div className="user-detail-actions">
+                <button className="primary" type="button" disabled={busy || !detail.full_name} onClick={() => submitProfileReview(detail, "approved")}>资料通过</button>
+                <button className="secondary" type="button" disabled={busy || !detail.full_name} onClick={() => submitProfileReview(detail, "rejected")}>退回资料</button>
                 <button
                   className="secondary"
                   type="button"
@@ -760,6 +794,12 @@ export function AdminUsersPage() {
                   {qualityReview.blur_count}
                 </span>
               </div>
+              <div className="review-summary-grid">
+                <article><small>开始时间</small><b>{qualityReview.started_at ? new Date(qualityReview.started_at).toLocaleString() : "—"}</b></article>
+                <article><small>提交时间</small><b>{qualityReview.submitted_at ? new Date(qualityReview.submitted_at).toLocaleString() : "—"}</b></article>
+                <article><small>总用时</small><b>{qualityReview.duration_seconds == null ? "—" : `${Math.floor(qualityReview.duration_seconds / 60)} 分 ${qualityReview.duration_seconds % 60} 秒`}</b></article>
+                <article><small>有效点击</small><b>{qualityReview.click_count} 次</b></article>
+              </div>
               <div className="personality-scores">
                 <article className="score-card">
                   <div className="score-title">
@@ -780,6 +820,22 @@ export function AdminUsersPage() {
                   <p>{JSON.stringify(qualityReview.page_timings_seconds)}</p>
                 </article>
               </div>
+              <details className="review-details" open>
+                <summary>查看 44 题具体作答</summary>
+                <div className="answer-review-list">
+                  {qualityReview.answers.map((answer) => (
+                    <div key={answer.item_no}><b>{String(answer.item_no).padStart(2, "0")}</b><span>{answer.stem}</span><em>{answer.value} 分</em><small>{answer.answered_at ? new Date(answer.answered_at).toLocaleTimeString() : ""}</small></div>
+                  ))}
+                </div>
+              </details>
+              <details className="review-details">
+                <summary>查看页面切换与点击时间线（{qualityReview.audit_events.length} 条）</summary>
+                <div className="audit-event-list">
+                  {qualityReview.audit_events.map((event, index) => (
+                    <div key={`${event.type}-${index}`}><b>{String(event.type)}</b><span>第 {event.page} 组</span><small>{Math.round(Number(event.elapsed_ms) / 1000)} 秒</small></div>
+                  ))}
+                </div>
+              </details>
               <label className="field" style={{ marginTop: 16 }}>
                 复核理由
                 <textarea

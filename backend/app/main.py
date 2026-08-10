@@ -62,12 +62,14 @@ def on_startup():
             cleanup_duplicate_survey_responses,
             ensure_nickname_unique_index,
             ensure_rbac_schema,
+            ensure_research_workflow_schema,
             ensure_runtime_query_indexes,
             ensure_survey_response_unique_index,
             repair_pvp_timeout_choices,
         )
 
         ensure_rbac_schema(engine)
+        ensure_research_workflow_schema(engine)
         ensure_nickname_unique_index(engine)
         cleanup_duplicate_survey_responses(db)
         ensure_survey_response_unique_index(engine)

@@ -129,6 +129,8 @@ class SurveyQualityTelemetry(Base):
     diligence_answers: Mapped[dict] = mapped_column(JSON)
     page_timings_seconds: Mapped[dict] = mapped_column(JSON)
     blur_count: Mapped[int] = mapped_column(Integer, default=0)
+    click_count: Mapped[int] = mapped_column(Integer, default=0)
+    audit_events: Mapped[list | None] = mapped_column(JSON, nullable=True)
     device_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     hard_exclusion: Mapped[bool] = mapped_column(Boolean, default=False)
     hard_exclusion_reasons: Mapped[list | None] = mapped_column(JSON, nullable=True)

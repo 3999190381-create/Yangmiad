@@ -372,6 +372,8 @@ def submit(
                 for key, value in body.page_timings_seconds.items()
             },
             blur_count=body.blur_count,
+            click_count=body.click_count,
+            audit_events=body.audit_events,
             device_hash=device_hash,
             hard_exclusion=bool(hard_reasons),
             hard_exclusion_reasons=hard_reasons,

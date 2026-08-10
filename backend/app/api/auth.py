@@ -22,6 +22,7 @@ from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     TokenResponse,
     UserOut,
@@ -201,6 +202,34 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
+    return UserOut.model_validate(current_user)
+
+
+@router.put("/profile", response_model=UserOut)
+def update_profile(
+    body: ProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """参与者完善实名研究资料；每次修改后重新进入审核队列。"""
+    current_user.full_name = body.full_name.strip()
+    current_user.birth_date = body.birth_date
+    current_user.gender = body.gender
+    current_user.major = body.major.strip()
+    current_user.profile_review_status = "pending"
+    current_user.profile_review_note = None
+    current_user.profile_reviewed_by = None
+    current_user.profile_reviewed_at = None
+    db.add(
+        AccountEvent(
+            user_id=current_user.id,
+            actor_id=current_user.id,
+            event_type="profile_submitted",
+            detail="用户提交个人资料，等待管理员审核",
+        )
+    )
+    db.commit()
+    db.refresh(current_user)
     return UserOut.model_validate(current_user)
 
 

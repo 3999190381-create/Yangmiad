@@ -216,6 +216,7 @@ def list_stag_scenes(
                 no=s.no,
                 title=s.title,
                 short_desc=s.short_desc,
+                image_url=s.image_url,
                 option_a=s.option_a,
                 option_b=s.option_b,
                 option_a_text=s.option_a_text,

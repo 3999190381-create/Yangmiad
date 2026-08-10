@@ -37,6 +37,9 @@ class ExperimentScene(Base):
     required: Mapped[bool] = mapped_column(Boolean, default=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # 管理员编辑先写入草稿；参与端只读取上面的已发布字段。
+    draft_content: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     experiment: Mapped["Experiment"] = relationship(back_populates="scenes")
 

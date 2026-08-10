@@ -244,6 +244,13 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                     "public_id": u.public_id,
                     "nickname": u.nickname,
                     "email": u.email,
+                    "full_name": u.full_name,
+                    "birth_date": u.birth_date.isoformat() if u.birth_date else None,
+                    "age": u.age,
+                    "gender": u.gender,
+                    "major": u.major,
+                    "profile_review_status": u.profile_review_status,
+                    "profile_review_note": u.profile_review_note,
                     "status": u.status,
                     "is_debug": bool(getattr(u, "is_debug", False)),
                     "survey_status": status,
@@ -268,6 +275,13 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         "公开ID",
         "昵称",
         "邮箱",
+        "姓名",
+        "出生日期",
+        "年龄",
+        "性别",
+        "专业",
+        "资料审核状态",
+        "资料审核意见",
         "账号状态",
         "调试账号",
         "问卷完成状态",
@@ -295,6 +309,13 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                 u.public_id,
                 u.nickname,
                 u.email,
+                u.full_name or "",
+                u.birth_date.isoformat() if u.birth_date else "",
+                u.age if u.age is not None else "",
+                u.gender or "",
+                u.major or "",
+                u.profile_review_status or "incomplete",
+                u.profile_review_note or "",
                 _STATUS_ZH.get(u.status, u.status),
                 _bool_zh(getattr(u, "is_debug", False)),
                 status,
@@ -394,7 +415,7 @@ def build_survey_answers_export(db: Session, *, include_debug: bool, fmt: Export
             assert rows is not None
             rows.append(
                 [
-                    "当前正式答卷",
+                    "current",
                     "",
                     "",
                     "",
@@ -482,6 +503,8 @@ def _quality_row_common(
         diligence = telemetry.diligence_answers or {}
         timings = telemetry.page_timings_seconds or {}
         blur = telemetry.blur_count
+        click_count = telemetry.click_count
+        audit_events = telemetry.audit_events or []
         hard = telemetry.hard_exclusion
         hard_reasons = telemetry.hard_exclusion_reasons or []
         soft = telemetry.soft_flags or []
@@ -492,6 +515,8 @@ def _quality_row_common(
         diligence = telemetry.get("diligence_answers") or {}
         timings = telemetry.get("page_timings_seconds") or {}
         blur = telemetry.get("blur_count", "")
+        click_count = telemetry.get("click_count", "")
+        audit_events = telemetry.get("audit_events") or []
         hard = telemetry.get("hard_exclusion", "")
         hard_reasons = telemetry.get("hard_exclusion_reasons") or []
         soft = telemetry.get("soft_flags") or []
@@ -499,12 +524,12 @@ def _quality_row_common(
         review_reason = telemetry.get("admin_review_reason", "")
     else:
         attention, diligence, timings = {}, {}, {}
-        blur, hard, hard_reasons, soft = "", "", [], []
+        blur, click_count, audit_events, hard, hard_reasons, soft = "", "", [], "", [], []
         review_status, review_reason = "", ""
 
     flags = quality_flags or {}
     csv_row = [
-        record_source,
+        "current" if record_source == "当前正式答卷" else "archived_before_retake",
         retake_no,
         actor_public_id,
         archived_at,
@@ -533,6 +558,8 @@ def _quality_row_common(
         diligence.get("diligence_technical", "") if isinstance(diligence, dict) else "",
         _kv_zh(timings if isinstance(timings, dict) else {}),
         blur,
+        click_count,
+        len(audit_events),
         _bool_zh(hard) if hard != "" else "",
         _join_zh(list(hard_reasons), _HARD_ZH),
         _join_zh(list(soft), _SOFT_ZH),
@@ -556,6 +583,8 @@ def _quality_row_common(
         "diligence_answers": diligence,
         "page_timings_seconds": timings,
         "blur_count": blur,
+        "click_count": click_count,
+        "audit_events": audit_events,
         "hard_exclusion": hard,
         "hard_exclusion_reasons": hard_reasons,
         "soft_flags": soft,
@@ -596,6 +625,8 @@ def build_survey_quality_export(db: Session, *, include_debug: bool, fmt: Export
         "自报技术问题",
         "各组作答秒数",
         "失焦次数",
+        "有效点击次数",
+        "审计事件数",
         "硬性排除",
         "硬性排除原因",
         "软标记",

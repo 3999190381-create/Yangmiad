@@ -3,6 +3,7 @@ import { ApiError } from "../api/client";
 import * as surveyApi from "../api/survey";
 import type { MyResponse, SurveyInstrument } from "../api/survey";
 import { useDemo } from "../context/DemoContext";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { LabLoader } from "../components/LabLoader";
 import { PersonalityPortrait } from "../components/PersonalityPortrait";
@@ -23,8 +24,9 @@ function focusQuestion(itemNo: number, flash = true) {
   window.setTimeout(() => el.classList.remove("qrow-flash"), 900);
 }
 
-export function BfiPage() {
+export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; onGoProfile?: () => void }) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const { demoMode, getMyResponse, saveAnswers, submitSurvey } = useDemo();
   const { byKey: content } = useSiteContent();
   const [introDone, setIntroDone] = useState(false);
@@ -44,7 +46,15 @@ export function BfiPage() {
   const saveInFlight = useRef<Promise<boolean> | null>(null);
   const pageTimings = useRef<Record<string, number>>({});
   const pageStartedAt = useRef(Date.now());
+  const sessionStartedAt = useRef(Date.now());
   const blurCount = useRef(0);
+  const clickCount = useRef(0);
+  const auditEvents = useRef<Array<Record<string, string | number>>>([]);
+
+  function recordAuditEvent(type: string, extra: Record<string, string | number> = {}) {
+    if (auditEvents.current.length >= 500) return;
+    auditEvents.current.push({ type, page: qpage, elapsed_ms: Date.now() - sessionStartedAt.current, ...extra });
+  }
 
   function recordCurrentPageTime() {
     if (!introDone) return;
@@ -59,6 +69,7 @@ export function BfiPage() {
     pageStartedAt.current = Date.now();
     const onVisibility = () => {
       if (document.visibilityState === "hidden") blurCount.current += 1;
+      recordAuditEvent(document.visibilityState === "hidden" ? "page_hidden" : "page_visible");
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
@@ -179,6 +190,8 @@ export function BfiPage() {
   }
 
   function onAnswer(itemNo: number, value: number) {
+    clickCount.current += 1;
+    recordAuditEvent("answer_click", { item_no: itemNo, value });
     setAnswers((prev) => ({ ...prev, [itemNo]: value }));
     pendingAnswers.current[itemNo] = value;
     setSaveState("pending");
@@ -203,6 +216,7 @@ export function BfiPage() {
       return;
     }
     pendingFocusItem.current = focusNo;
+    recordAuditEvent("group_change", { from: qpage, to: next });
     setQpage(next);
   }
 
@@ -263,6 +277,8 @@ export function BfiPage() {
         diligence_answers: diligenceAnswers,
         page_timings_seconds: pageTimings.current,
         blur_count: blurCount.current,
+        click_count: clickCount.current,
+        audit_events: auditEvents.current,
       };
       const resp = demoMode
         ? await submitSurvey(attentionAnswers, telemetry, answers)
@@ -286,6 +302,16 @@ export function BfiPage() {
     return (
       <div className="page lab-page-loading">
         <LabLoader message="加载问卷…" size="lg" />
+      </div>
+    );
+  }
+
+  if (!demoMode && user?.profile_review_status !== "approved") {
+    const submitted = user?.profile_review_status === "pending";
+    return (
+      <div className="page">
+        <section className="hero card"><div><div className="eyebrow">实验准入 · 个人资料</div><h2>{submitted ? "资料正在审核中" : "请先完善个人资料"}</h2><p>{submitted ? "子管理员审核通过后即可开始正式人格问卷。" : "正式实验需要姓名、出生日期、性别与专业信息，用于样本分层和资格核验。"}</p></div></section>
+        <div className="completion-actions card"><div><small>当前状态</small><b>{submitted ? "待管理员审核" : user?.profile_review_status === "rejected" ? "资料需按审核意见修改" : "资料未完成"}</b></div><button className="primary" type="button" onClick={onGoProfile}>前往个人信息 →</button></div>
       </div>
     );
   }
@@ -349,6 +375,10 @@ export function BfiPage() {
                 : "正式答卷不能覆盖或重新提交；技术故障由实验管理员核查处理。"}
             </small>
           </div>
+        </div>
+        <div className="completion-actions card">
+          <div><small>感谢参加本次人格测试</small><b>{eligible ? "问卷环节已完成，可以继续下一步" : "本次答卷将由管理员留档复核"}</b></div>
+          {eligible ? <button className="primary" type="button" onClick={onGoGames}>下一步：进入博弈界面 →</button> : <span className="badge danger">未进入正式博弈样本</span>}
         </div>
       </div>
     );
@@ -421,6 +451,7 @@ export function BfiPage() {
             </small>
           </div>
         </div>
+        <div className="quality-consent card"><b>过程数据说明</b><p>为判断问卷是否被认真完成，系统会记录每组停留时长、页面切出次数、选项点击时间与提交时间；不会记录鼠标轨迹、键盘内容或与本实验无关的页面信息。</p></div>
 
         <div className="dimension-grid">
           {dimensions.map((d, i) => (

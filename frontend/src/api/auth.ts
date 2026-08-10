@@ -9,6 +9,13 @@ export type User = {
   status: string;
   is_debug?: boolean;
   is_sudo?: boolean;
+  full_name?: string | null;
+  birth_date?: string | null;
+  age?: number | null;
+  gender?: string | null;
+  major?: string | null;
+  profile_review_status?: "incomplete" | "pending" | "approved" | "rejected";
+  profile_review_note?: string | null;
 };
 
 export type TokenResponse = {
@@ -39,6 +46,15 @@ export function changePassword(body: { current_password: string; new_password: s
     method: "POST",
     json: body,
   });
+}
+
+export function updateProfile(body: {
+  full_name: string;
+  birth_date: string;
+  gender: string;
+  major: string;
+}) {
+  return api<User>("/api/v1/auth/profile", { method: "PUT", json: body });
 }
 
 /** 仅 sudo：清空本人问卷 / 理解检查 / 对局进度 */

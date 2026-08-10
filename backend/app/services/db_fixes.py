@@ -106,6 +106,46 @@ def ensure_rbac_schema(engine) -> None:
             )
 
 
+def ensure_research_workflow_schema(engine) -> None:
+    """为旧库补齐资料审核、问卷审计和场景草稿字段。"""
+    tables = set(inspect(engine).get_table_names())
+    additions: dict[str, list[tuple[str, str]]] = {
+        "users": [
+            ("full_name", "VARCHAR(64)"),
+            ("birth_date", "DATE"),
+            ("gender", "VARCHAR(24)"),
+            ("major", "VARCHAR(128)"),
+            ("profile_review_status", "VARCHAR(32) DEFAULT 'incomplete'"),
+            ("profile_review_note", "TEXT"),
+            ("profile_reviewed_by", "INTEGER"),
+            ("profile_reviewed_at", "TIMESTAMP"),
+        ],
+        "survey_quality_telemetry": [
+            ("click_count", "INTEGER DEFAULT 0"),
+            ("audit_events", "JSON"),
+        ],
+        "experiment_scenes": [
+            ("image_url", "VARCHAR(500)"),
+            ("draft_content", "JSON"),
+        ],
+    }
+    with engine.begin() as conn:
+        for table, columns in additions.items():
+            if table not in tables:
+                continue
+            existing = _existing_columns(engine, table)
+            for name, sql_type in columns:
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
+        if "users" in tables:
+            conn.execute(
+                text(
+                    "UPDATE users SET profile_review_status = 'incomplete' "
+                    "WHERE profile_review_status IS NULL OR profile_review_status = ''"
+                )
+            )
+
+
 
 def cleanup_duplicate_survey_responses(db: Session) -> int:
     """同一用户+量表只保留一条：优先 submitted，否则 id 最大的草稿。"""

@@ -19,6 +19,8 @@ type DemoContextValue = {
       diligence_answers: Record<string, number>;
       page_timings_seconds: Record<string, number>;
       blur_count: number;
+      click_count: number;
+      audit_events: Array<Record<string, string | number>>;
     },
     allAnswers: Record<number, number>,
   ) => Promise<MyResponse>;
@@ -67,6 +69,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         diligence_answers: Record<string, number>;
         page_timings_seconds: Record<string, number>;
         blur_count: number;
+        click_count: number;
+        audit_events: Array<Record<string, string | number>>;
       },
       allAnswers: Record<number, number>,
     ) => {

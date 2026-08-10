@@ -66,6 +66,8 @@ export function submitSurvey(
     diligence_answers: Record<string, number>;
     page_timings_seconds: Record<string, number>;
     blur_count: number;
+    click_count: number;
+    audit_events: Array<Record<string, string | number>>;
   },
 ) {
   return api<MyResponse>("/api/v1/surveys/bfi-44/submit", {
@@ -80,6 +82,8 @@ export function submitSurvey(
       ),
       page_timings_seconds: telemetry.page_timings_seconds,
       blur_count: telemetry.blur_count,
+      click_count: telemetry.click_count,
+      audit_events: telemetry.audit_events,
       device_token: getSurveyDeviceToken(),
     },
   });

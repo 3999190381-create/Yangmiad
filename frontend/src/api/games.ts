@@ -5,6 +5,7 @@ export type Scene = {
   no: string;
   title: string;
   short_desc: string;
+  image_url: string | null;
   option_a: string;
   option_b: string;
   option_a_text: string;

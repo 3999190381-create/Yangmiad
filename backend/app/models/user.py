@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, func
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -23,8 +23,26 @@ class User(Base):
     is_debug: Mapped[bool] = mapped_column(Boolean, default=False)
     # 注册所用邀请码 id（不建 FK，避免与 invite_codes 循环依赖）
     invited_by_code_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    full_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    major: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # incomplete | pending | approved | rejected
+    profile_review_status: Mapped[str] = mapped_column(String(32), default="incomplete")
+    profile_review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_reviewed_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    profile_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
     def is_sudo(self) -> bool:
         return self.role == "sudo"
+
+    @property
+    def age(self) -> int | None:
+        if self.birth_date is None:
+            return None
+        today = date.today()
+        return today.year - self.birth_date.year - (
+            (today.month, today.day) < (self.birth_date.month, self.birth_date.day)
+        )

@@ -1,3 +1,5 @@
+from datetime import date, datetime
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -36,11 +38,24 @@ class AdminUserRow(BaseModel):
     quality_soft_flags: list[str] = Field(default_factory=list)
     quality_hard_exclusion: bool = False
     is_debug: bool = False
+    full_name: str | None = None
+    birth_date: date | None = None
+    age: int | None = None
+    gender: str | None = None
+    major: str | None = None
+    profile_review_status: str = "incomplete"
+    profile_review_note: str | None = None
+    created_at: datetime | None = None
+    survey_started_at: datetime | None = None
+    survey_submitted_at: datetime | None = None
 
 
 class AdminUsersOut(BaseModel):
     total: int
     items: list[AdminUserRow]
+    page: int = 1
+    page_size: int = 10
+    pages: int = 1
 
 
 class DimensionDetail(BaseModel):

@@ -24,6 +24,7 @@ from app.models.match import PvpMatch
 from app.models.survey import (
     PersonalityScore,
     SurveyAnswer,
+    SurveyItem,
     SurveyQualityTelemetry,
     SurveyResponse,
     SurveyRetakeArchive,
@@ -129,6 +130,8 @@ def team_overview(db: Session = Depends(get_db), admin: User = Depends(get_curre
 @router.get("/users", response_model=AdminUsersOut)
 def list_users(
     q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=1000),
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin),
 ):
@@ -136,8 +139,22 @@ def list_users(
     if q:
         like = f"%{q.strip()}%"
         query = query.filter((User.nickname.like(like)) | (User.public_id.like(like)) | (User.email.like(like)))
-    users = query.order_by(User.id.desc()).all()
-    return AdminUsersOut(total=len(users), items=_build_admin_user_rows(db, users))
+    total = query.count()
+    pages = max((total + page_size - 1) // page_size, 1)
+    safe_page = min(page, pages)
+    users = (
+        query.order_by(User.id.desc())
+        .offset((safe_page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return AdminUsersOut(
+        total=total,
+        items=_build_admin_user_rows(db, users),
+        page=safe_page,
+        page_size=page_size,
+        pages=pages,
+    )
 
 
 def _build_admin_user_rows(db: Session, users: list[User]) -> list[AdminUserRow]:
@@ -264,6 +281,16 @@ def _build_admin_user_rows(db: Session, users: list[User]) -> list[AdminUserRow]
                 quality_soft_flags=list(quality_telemetry.soft_flags or []) if quality_telemetry else [],
                 quality_hard_exclusion=bool(quality_telemetry and quality_telemetry.hard_exclusion),
                 is_debug=bool(getattr(u, "is_debug", False)),
+                full_name=u.full_name,
+                birth_date=u.birth_date,
+                age=u.age,
+                gender=u.gender,
+                major=u.major,
+                profile_review_status=u.profile_review_status or "incomplete",
+                profile_review_note=u.profile_review_note,
+                created_at=u.created_at,
+                survey_started_at=submitted.started_at if submitted else None,
+                survey_submitted_at=submitted.submitted_at if submitted else None,
             )
         )
     return items
@@ -297,6 +324,39 @@ def set_user_status(
     )
     db.commit()
     return {"ok": True, "id": user.id, "status": user.status}
+
+
+class ProfileReviewBody(BaseModel):
+    status: str = Field(pattern="^(approved|rejected)$")
+    note: str = Field(default="", max_length=500)
+
+
+@router.patch("/users/{user_id}/profile-review")
+def review_user_profile(
+    user_id: int,
+    body: ProfileReviewBody,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    user = db.get(User, user_id)
+    assert_can_manage_participant(db, admin, user)
+    if not all([user.full_name, user.birth_date, user.gender, user.major]):
+        raise HTTPException(status_code=400, detail="用户个人资料尚未填写完整")
+    if body.status == "rejected" and len(body.note.strip()) < 2:
+        raise HTTPException(status_code=400, detail="驳回时请填写审核意见")
+    user.profile_review_status = body.status
+    user.profile_review_note = body.note.strip() or None
+    user.profile_reviewed_by = admin.id
+    user.profile_reviewed_at = datetime.now(UTC)
+    _log_event(
+        db,
+        event_type="admin_profile_review",
+        detail=f"将 {user.nickname} 的个人资料审核为 {body.status}：{body.note.strip()}",
+        user_id=user.id,
+        actor_id=admin.id,
+    )
+    db.commit()
+    return {"ok": True, "status": user.profile_review_status}
 
 
 class ResetPasswordBody(BaseModel):
@@ -440,6 +500,12 @@ class SurveyQualityReviewOut(BaseModel):
     soft_flags: list[str]
     review_status: str
     review_reason: str | None = None
+    started_at: datetime | None = None
+    submitted_at: datetime | None = None
+    duration_seconds: int | None = None
+    click_count: int = 0
+    audit_events: list[dict] = Field(default_factory=list)
+    answers: list[dict] = Field(default_factory=list)
 
 
 class SurveyQualityReviewBody(BaseModel):
@@ -447,7 +513,14 @@ class SurveyQualityReviewBody(BaseModel):
     reason: str = Field(min_length=2, max_length=500)
 
 
-def _quality_review_out(response: SurveyResponse, row: SurveyQualityTelemetry | None) -> SurveyQualityReviewOut:
+def _quality_review_out(
+    response: SurveyResponse,
+    row: SurveyQualityTelemetry | None,
+    answers: list[dict] | None = None,
+) -> SurveyQualityReviewOut:
+    duration = None
+    if response.started_at and response.submitted_at:
+        duration = max(int((response.submitted_at - response.started_at).total_seconds()), 0)
     return SurveyQualityReviewOut(
         user_id=response.user_id,
         response_id=response.id,
@@ -462,6 +535,12 @@ def _quality_review_out(response: SurveyResponse, row: SurveyQualityTelemetry | 
         soft_flags=list(row.soft_flags or []) if row else [],
         review_status=row.admin_review_status if row else "legacy_no_telemetry",
         review_reason=row.admin_review_reason if row else None,
+        started_at=response.started_at,
+        submitted_at=response.submitted_at,
+        duration_seconds=duration,
+        click_count=row.click_count if row else 0,
+        audit_events=list(row.audit_events or []) if row else [],
+        answers=answers or [],
     )
 
 
@@ -482,7 +561,27 @@ def get_survey_quality_review(
     if response is None:
         raise HTTPException(status_code=400, detail="该用户尚未正式提交问卷")
     row = db.query(SurveyQualityTelemetry).filter(SurveyQualityTelemetry.response_id == response.id).first()
-    return _quality_review_out(response, row)
+    answer_rows = (
+        db.query(SurveyAnswer, SurveyItem)
+        .join(
+            SurveyItem,
+            (SurveyItem.instrument_id == response.instrument_id)
+            & (SurveyItem.item_no == SurveyAnswer.item_no),
+        )
+        .filter(SurveyAnswer.response_id == response.id)
+        .order_by(SurveyAnswer.item_no)
+        .all()
+    )
+    answers = [
+        {
+            "item_no": answer.item_no,
+            "stem": item.stem,
+            "value": answer.value,
+            "answered_at": answer.answered_at.isoformat() if answer.answered_at else None,
+        }
+        for answer, item in answer_rows
+    ]
+    return _quality_review_out(response, row, answers)
 
 
 @router.patch("/users/{user_id}/survey-quality-review", response_model=SurveyQualityReviewOut)
@@ -587,6 +686,8 @@ class SceneAdminOut(BaseModel):
     required: bool
     enabled: bool
     sort_order: int
+    image_url: str | None = None
+    draft_content: dict | None = None
 
 
 class ExperimentAdminOut(BaseModel):
@@ -614,6 +715,8 @@ class ScenePatch(BaseModel):
     option_b: str | None = None
     option_a_text: str | None = None
     option_b_text: str | None = None
+    image_url: str | None = Field(default=None, max_length=500)
+    save_as_draft: bool = False
 
 
 @router.get("/experiments", response_model=list[ExperimentAdminOut])
@@ -677,6 +780,8 @@ def _scene_out(s: ExperimentScene) -> SceneAdminOut:
         required=s.required,
         enabled=s.enabled,
         sort_order=s.sort_order,
+        image_url=s.image_url,
+        draft_content=s.draft_content,
     )
 
 
@@ -730,6 +835,25 @@ def patch_scene(
     scene = db.get(ExperimentScene, scene_id)
     if scene is None:
         raise HTTPException(status_code=404, detail="场景不存在")
+    editable_fields = (
+        "title",
+        "short_desc",
+        "option_a",
+        "option_b",
+        "option_a_text",
+        "option_b_text",
+        "image_url",
+    )
+    if body.save_as_draft:
+        draft = dict(scene.draft_content or {})
+        for field in editable_fields:
+            value = getattr(body, field)
+            if value is not None:
+                draft[field] = value.strip() if isinstance(value, str) else value
+        scene.draft_content = draft
+        db.commit()
+        db.refresh(scene)
+        return _scene_out(scene)
     if body.enabled is not None:
         scene.enabled = body.enabled
     if body.required is not None:
@@ -746,6 +870,11 @@ def patch_scene(
         scene.option_a_text = body.option_a_text
     if body.option_b_text is not None:
         scene.option_b_text = body.option_b_text
+    if body.image_url is not None:
+        scene.image_url = body.image_url.strip() or None
+    # 发布操作应用传入内容后清空草稿；参与端此时才会看到变化。
+    if any(getattr(body, field) is not None for field in editable_fields):
+        scene.draft_content = None
     db.commit()
     db.refresh(scene)
     return _scene_out(scene)
@@ -1370,6 +1499,15 @@ def list_events(
 
 
 # ---------- 研究数据导出 ----------
+
+
+# 兼容旧版测试与内部脚本；正式前端使用下方统一的 /export/{kind}。
+def export_surveys(db: Session, _: User):
+    return export_dataset(db, _, kind="survey-answers", fmt="csv", filename=None)
+
+
+def export_rounds(db: Session, _: User):
+    return export_dataset(db, _, kind="runs", fmt="csv", filename=None)
 
 
 @router.get("/export/{kind}")

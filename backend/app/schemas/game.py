@@ -6,6 +6,7 @@ class SceneOut(BaseModel):
     no: str
     title: str
     short_desc: str
+    image_url: str | None = None
     option_a: str
     option_b: str
     option_a_text: str
