@@ -51,6 +51,7 @@ from app.services.app_version import (
 )
 from app.services.ops_dashboard import build_ops_dashboard
 from app.services.team_overview import build_team_overview
+from app.services.display_labels import label
 from app.services.stats import (
     admin_overview_stats,
     latest_personality,
@@ -1415,17 +1416,6 @@ class AccountEventOut(BaseModel):
     created_at: datetime | None
 
 
-_EVENT_TITLES = {
-    "register": "用户注册",
-    "change_password": "修改密码",
-    "admin_status_change": "账号状态变更",
-    "admin_reset_password": "重置密码",
-    "invite_created": "创建邀请码",
-    "invite_assigned": "分配邀请码",
-    "invite_toggled": "启停邀请码",
-}
-
-
 def _humanize_event_detail(event_type: str, detail: str) -> str:
     """把历史英文/符号明细尽量转成可读中文；新写入的中文明细原样返回。"""
     text = (detail or "").strip()
@@ -1488,7 +1478,7 @@ def list_events(
         AccountEventOut(
             id=r.id,
             event_type=r.event_type,
-            title=_EVENT_TITLES.get(r.event_type, r.event_type),
+            title=label("events", r.event_type, "未命名操作"),
             detail=_humanize_event_detail(r.event_type, r.detail),
             user_id=r.user_id,
             actor_id=r.actor_id,

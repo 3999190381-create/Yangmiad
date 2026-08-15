@@ -21,6 +21,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { normalizeAdminDimensions } from "../lib/personalityMeta";
 import { isSuperAdmin } from "../lib/roles";
+import { displayLabel } from "../lib/displayLabels";
 
 type StatusFilter = "all" | "active" | "disabled";
 type StageFilter = "all" | "survey_pending" | "survey_done" | "playing" | "quality";
@@ -533,7 +534,7 @@ export function AdminUsersPage() {
                 <span>{stageOf(u)}</span>
                 <span>{completionOf(u)}</span>
                 <span className={`badge ${u.status === "active" ? "" : "warn"}`}>
-                  {u.status === "active" ? "正常" : "已暂停"}
+                    {displayLabel("account_status", u.status)}
                 </span>
                 <span>—</span>
                 <div
@@ -672,13 +673,13 @@ export function AdminUsersPage() {
                     <b>基础信息</b>
                   </div>
                   <p>
-                    状态：{detail.status === "active" ? "正常" : "已暂停"}
+                    状态：{displayLabel("account_status", detail.status)}
                     <br />
                     阶段：{stageOf(detail)}
                     <br />
                     得分：{detail.total_score} · 场次：{detail.sessions_count}
                     <br />
-                    问卷：{detail.survey_status}
+                    问卷：{displayLabel("survey_status", detail.survey_status)}
                     {detail.retake_count ? ` · 已重做 ${detail.retake_count} 次` : ""}
                   </p>
                 </article>
@@ -687,9 +688,9 @@ export function AdminUsersPage() {
                   <p>
                     姓名：{detail.full_name || "未填写"}<br />
                     年龄：{detail.age ?? "—"} · 出生日期：{detail.birth_date || "—"}<br />
-                    性别：{detail.gender || "—"}<br />
+                    性别：{displayLabel("gender", detail.gender)}<br />
                     专业：{detail.major || "—"}<br />
-                    审核状态：{detail.profile_review_status || "incomplete"}
+                    审核状态：{displayLabel("profile_review_status", detail.profile_review_status || "incomplete")}
                     {detail.profile_review_note ? <><br />审核意见：{detail.profile_review_note}</> : null}
                   </p>
                 </article>
@@ -705,7 +706,7 @@ export function AdminUsersPage() {
                         ? "是"
                         : "否"}
                     <br />
-                    复核状态：{detail.quality_review_status || "—"}
+                    复核状态：{displayLabel("quality_review_status", detail.quality_review_status || "not_needed")}
                     <br />
                     软标记：{detail.quality_soft_flags?.join("、") || "无"}
                   </p>
@@ -778,7 +779,7 @@ export function AdminUsersPage() {
                 <div>
                   <b>{qualityReviewUser.nickname} · 问卷质量复核</b>
                   <small>
-                    答卷 #{qualityReview.response_id} · {qualityReview.review_status}
+                    答卷 #{qualityReview.response_id} · {displayLabel("quality_review_status", qualityReview.review_status)}
                   </small>
                 </div>
               </div>

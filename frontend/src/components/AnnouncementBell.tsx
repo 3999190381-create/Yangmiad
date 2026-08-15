@@ -5,11 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { MarkdownBody } from "./MarkdownBody";
 import { ModalOverlay } from "./ModalPortal";
-
-const KIND_LABEL: Record<string, string> = {
-  notice: "系统公告",
-  changelog: "更新日志",
-};
+import { displayLabel } from "../lib/displayLabels";
 
 function storageKey(userId: number) {
   return `ym_ann_seen_v1_${userId}`;
@@ -156,7 +152,7 @@ export function AnnouncementBell({ className }: Props) {
                 >
                   <div className="notice-meta">
                     <span className={`notice-kind kind-${item.kind}`}>
-                      {KIND_LABEL[item.kind] || item.kind}
+                      {displayLabel("announcement_kind", item.kind)}
                     </span>
                     {item.pinned ? <span className="notice-pin">置顶</span> : null}
                     {!seen.includes(item.id) ? <span className="notice-pin">新</span> : null}

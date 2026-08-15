@@ -17,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { copyText } from "../lib/clipboard";
 import { isSuperAdmin } from "../lib/roles";
+import { displayLabel } from "../lib/displayLabels";
 
 type Props = {
   /** 侧栏入口：邀请码 / 子管理员 */
@@ -218,7 +219,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
                 <span>{s.invite_code || "—"}</span>
                 <span>{s.owned_invite_count ?? 0}</span>
                 <span className={`badge ${s.status === "active" ? "" : "warn"}`}>
-                  {s.status === "active" ? "正常" : "已禁用"}
+                  {displayLabel("account_status", s.status)}
                 </span>
                 <div>
                   <button
@@ -280,7 +281,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
                   {inv.is_debug ? <small className="invite-debug-tag">调试</small> : null}
                   {inv.note ? <small className="invite-note-tag">{inv.note}</small> : null}
                 </b>
-                <span>{inv.kind === "sub_admin" ? "子管码" : "参与者码"}</span>
+                <span>{displayLabel("invite_kind", inv.kind)}</span>
                 <span>{ownerLabel(inv)}</span>
                 <span>
                   {inv.used_count}

@@ -3,6 +3,7 @@ import { ApiError } from "../api/client";
 import { getAccountEvents, type AccountEvent } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
 import { useToast } from "../context/ToastContext";
+import { displayLabel } from "../lib/displayLabels";
 
 /** 总管：场景配置、参与者状态、权限与公告等后台操作记录 */
 export function AdminAuditPage() {
@@ -66,7 +67,7 @@ export function AdminAuditPage() {
           events.map((ev) => (
             <div className="row event-row" key={ev.id}>
               <span className="event-copy">
-                <b>{ev.title || ev.event_type}</b>
+                <b>{ev.title || displayLabel("events", ev.event_type, "未命名操作")}</b>
                 <small>{ev.detail || "无更多说明"}</small>
               </span>
               <span className="event-time">

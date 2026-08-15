@@ -1,4 +1,4 @@
-# YangMind Lab v0.4.1 更新日志
+# YangMind Lab v0.7.0 更新日志
 
 发布日期：2026-07-28
 

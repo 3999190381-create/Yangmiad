@@ -1,3 +1,5 @@
+import displayLabels from "../../../shared/display-labels.json";
+
 // 空字符串 = 同域（经 Nginx 反代 /api）；未设置时本地默认直连 8003
 const API_BASE =
   import.meta.env.VITE_API_BASE !== undefined
@@ -19,12 +21,7 @@ type ValidationError = {
   type?: string;
 };
 
-const fieldNames: Record<string, string> = {
-  email: "邮箱",
-  password: "密码",
-  nickname: "昵称",
-  invite_code: "邀请码",
-};
+const fieldNames: Record<string, string> = displayLabels.fields;
 
 function validationMessage(error: ValidationError): string {
   const field = error.loc?.at(-1);

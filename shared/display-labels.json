@@ -1,0 +1,110 @@
+{
+  "fields": {
+    "email": "邮箱",
+    "password": "密码",
+    "nickname": "昵称",
+    "invite_code": "邀请码",
+    "full_name": "姓名",
+    "birth_date": "出生日期",
+    "gender": "性别",
+    "major": "专业",
+    "current_password": "当前密码",
+    "new_password": "新密码"
+  },
+  "events": {
+    "register": "用户注册",
+    "change_password": "修改密码",
+    "profile_submitted": "提交个人资料",
+    "admin_profile_review": "审核个人资料",
+    "admin_status_change": "账号状态变更",
+    "admin_reset_password": "重置密码",
+    "admin_allow_survey_retake": "授权问卷重做",
+    "admin_survey_quality_review": "复核问卷质量",
+    "admin_update_app_version": "更新平台版本",
+    "sudo_reset_progress": "重置实验进度",
+    "invite_created": "创建邀请码",
+    "invite_assigned": "分配邀请码",
+    "invite_toggled": "启停邀请码"
+  },
+  "roles": {
+    "participant": "参与者",
+    "sub_admin": "子管理员",
+    "admin": "管理员",
+    "super_admin": "超级管理员",
+    "sudo": "调试管理员"
+  },
+  "account_status": {
+    "active": "正常",
+    "disabled": "已暂停"
+  },
+  "profile_review_status": {
+    "incomplete": "待完善",
+    "pending": "待审核",
+    "approved": "已通过",
+    "rejected": "需修改"
+  },
+  "gender": {
+    "female": "女",
+    "male": "男",
+    "non_binary": "非二元/其他",
+    "prefer_not_to_say": "不愿透露"
+  },
+  "invite_kind": {
+    "participant": "参与者邀请码",
+    "sub_admin": "子管理员邀请码"
+  },
+  "survey_status": {
+    "未完成": "未完成",
+    "作答中": "作答中",
+    "质量未过": "质量未通过",
+    "已完成": "已完成"
+  },
+  "quality_review_status": {
+    "pending": "待复核",
+    "kept": "保留答卷",
+    "excluded": "排除答卷",
+    "not_needed": "无需复核",
+    "legacy_no_telemetry": "历史数据，无复核记录"
+  },
+  "content_status": {
+    "published": "已发布",
+    "draft": "草稿",
+    "hidden": "隐藏"
+  },
+  "announcement_kind": {
+    "notice": "系统公告",
+    "changelog": "更新日志"
+  },
+  "experiment_status": {
+    "active": "开放",
+    "archived": "归档",
+    "draft": "暂停"
+  },
+  "scene_keys": {
+    "task": "任务分配场景",
+    "travel": "旅行规划场景"
+  },
+  "page_keys": {
+    "bfi": "BFI-44 问卷",
+    "games": "博弈 PK",
+    "rank": "排行榜",
+    "notices": "公告"
+  },
+  "block_keys": {
+    "bfi.intro": "BFI 理论导读",
+    "bfi.survey_hero": "BFI 作答页导语",
+    "games.lobby": "博弈大厅导语",
+    "rank.hero": "排行榜导语",
+    "announcement.banner": "平台公告横幅",
+    "lab.app_version": "平台版本说明"
+  },
+  "team_stage": {
+    "registered": "已注册",
+    "survey": "问卷作答中",
+    "survey_done": "已完成问卷",
+    "comprehension": "待开始匹配",
+    "waiting": "等待匹配",
+    "playing": "对局中",
+    "done": "已完成实验"
+  }
+}

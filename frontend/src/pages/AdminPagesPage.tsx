@@ -8,12 +8,7 @@ import {
 import { AdminListStatus } from "../components/AdminListStatus";
 import { ModalOverlay } from "../components/ModalPortal";
 import { useToast } from "../context/ToastContext";
-
-const STATUS_LABEL: Record<string, string> = {
-  published: "已发布",
-  draft: "草稿",
-  hidden: "隐藏",
-};
+import { displayLabel } from "../lib/displayLabels";
 
 type Props = {
   /** 嵌入场景管理时隐藏外层 hero，只保留配置区 */
@@ -74,7 +69,7 @@ export function AdminPagesPage({ embedded = false }: Props) {
     try {
       const saved = await patchAdminPage(p.id, { status });
       setPages((list) => list.map((row) => (row.id === saved.id ? saved : row)));
-      toast(`已设为「${STATUS_LABEL[status] || status}」`);
+toast(`已设为「${displayLabel("content_status", status)}」`);
     } catch (e) {
       setPages((list) => list.map((row) => (row.id === p.id ? { ...row, status: prevStatus } : row)));
       toast(e instanceof ApiError ? e.message : "更新失败");
@@ -108,7 +103,7 @@ export function AdminPagesPage({ embedded = false }: Props) {
                 <small>{p.subtitle || "暂无副标题"}</small>
               </div>
               <span className={`badge ${p.status === "published" ? "" : "warn"}`}>
-                {STATUS_LABEL[p.status] || p.status}
+{displayLabel("content_status", p.status)}
               </span>
               <div className="actions">
                 <button type="button" disabled={busy} onClick={() => openEdit(p)}>

@@ -13,6 +13,7 @@ import {
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
 import { useToast } from "../context/ToastContext";
+import { displayLabel } from "../lib/displayLabels";
 import { AdminPagesPage } from "./AdminPagesPage";
 
 type SceneForm = {
@@ -61,10 +62,7 @@ function formFromScene(s: AdminScene): SceneForm {
 
 /** 统一状态：草稿 / 开放 / 暂停 / 归档 */
 function experimentStatusLabel(status: string): string {
-  if (status === "active") return "开放";
-  if (status === "archived") return "归档";
-  if (status === "draft") return "暂停";
-  return status || "草稿";
+  return displayLabel("experiment_status", status, "未知状态");
 }
 
 function experimentStatusBadgeClass(status: string): string {
@@ -291,7 +289,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
               编辑场景{editScene.no}：{form.title || editScene.title}
             </h2>
             <p>
-              {editScene.scene_key}
+              {displayLabel("scene_keys", editScene.scene_key, "未命名场景")}
               {editExp ? ` · ${editExp.title}` : ""}
               。按页签组织配置；保存后可预览参与端。
             </p>
@@ -369,7 +367,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                     />
                     <small>建议使用能帮助参与者理解情境的图片，避免纯装饰素材。</small>
                   </label>
-                  <p className="ops-hint">场景标识：{editScene.scene_key}</p>
+                    <p className="ops-hint">场景：{displayLabel("scene_keys", editScene.scene_key, "未命名场景")}</p>
                 </>
               ) : null}
 

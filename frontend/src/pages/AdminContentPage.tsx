@@ -17,21 +17,9 @@ import {
 import { AdminListStatus } from "../components/AdminListStatus";
 import { MarkdownBody } from "../components/MarkdownBody";
 import { useToast } from "../context/ToastContext";
+import { displayLabel } from "../lib/displayLabels";
 
 type Tab = "announcements" | "blocks";
-
-const BLOCK_LABELS: Record<string, string> = {
-  "bfi.intro": "BFI 理论导读（页面提示）",
-  "bfi.survey_hero": "BFI 作答页导语（页面提示）",
-  "games.lobby": "博弈大厅（页面提示）",
-  "rank.hero": "排行榜导语（页面提示）",
-  "announcement.banner": "平台公告横幅（系统公告相关）",
-};
-
-const KIND_LABEL: Record<string, string> = {
-  notice: "系统公告",
-  changelog: "更新日志",
-};
 
 const emptyAnnForm = {
   kind: "notice" as AnnouncementKind,
@@ -329,11 +317,11 @@ export function AdminContentPage() {
                 >
                   <div className="notice-meta">
                     <span className={`notice-kind kind-${annForm.kind}`}>
-                      {KIND_LABEL[annForm.kind] || annForm.kind}
+{displayLabel("announcement_kind", annForm.kind)}
                     </span>
                     {annForm.pinned ? <span className="notice-pin">置顶</span> : null}
                     <span className="notice-pin">
-                      {annForm.status === "published" ? "已发布" : "草稿预览"}
+{annForm.status === "published" ? displayLabel("content_status", "published") : "草稿预览"}
                     </span>
                     <time>
                       {new Date().toLocaleString("zh-CN", {
@@ -379,8 +367,8 @@ export function AdminContentPage() {
         <section className="hero card">
           <div>
             <div className="eyebrow">内容管理</div>
-            <h2>{BLOCK_LABELS[editBlock.block_key] || editBlock.block_key}</h2>
-            <p>{editBlock.block_key} · 修改后参与端立即生效</p>
+<h2>{displayLabel("block_keys", editBlock.block_key, "未命名内容")}</h2>
+<p>修改后参与端立即生效</p>
           </div>
         </section>
         <section className="card editor-workspace editor-simple">
@@ -502,15 +490,15 @@ export function AdminContentPage() {
                         {a.title}
                       </b>
                       <small>
-                        {KIND_LABEL[a.kind] || a.kind} ·{" "}
-                        {a.status === "published" ? "已发布" : "草稿"}
+{displayLabel("announcement_kind", a.kind)} ·{" "}
+{displayLabel("content_status", a.status)}
                         {a.published_at
                           ? ` · ${new Date(a.published_at).toLocaleString("zh-CN")}`
                           : ""}
                       </small>
                     </div>
                     <span className={`badge ${a.status === "published" ? "" : "warn"}`}>
-                      {a.status === "published" ? "已发布" : "草稿"}
+{displayLabel("content_status", a.status)}
                     </span>
                     <div className="actions">
                       <button type="button" onClick={() => openEditAnn(a)}>
@@ -549,9 +537,9 @@ export function AdminContentPage() {
                 <div className="manage-item" key={b.id}>
                   <i>✦</i>
                   <div>
-                    <b>{BLOCK_LABELS[b.block_key] || b.block_key}</b>
+<b>{displayLabel("block_keys", b.block_key, "未命名内容")}</b>
                     <small>
-                      {b.block_key} · v{b.version} · {b.title || "无标题"}
+版本 v{b.version} · {b.title || "无标题"}
                     </small>
                   </div>
                   <span className="badge">{b.body.trim() ? "有内容" : "空"}</span>
