@@ -16,6 +16,7 @@ import {
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
 import { MarkdownBody } from "../components/MarkdownBody";
+import { Pagination } from "../components/Pagination";
 import { useToast } from "../context/ToastContext";
 import { displayLabel } from "../lib/displayLabels";
 
@@ -34,6 +35,10 @@ export function AdminContentPage() {
   const [tab, setTab] = useState<Tab>("announcements");
   const [blocks, setBlocks] = useState<AdminContentBlock[]>([]);
   const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
+  const [selectedAnnId, setSelectedAnnId] = useState<number | null>(null);
+  const [announcementFilter, setAnnouncementFilter] = useState<"all" | AnnouncementKind>("all");
+  const [announcementSearch, setAnnouncementSearch] = useState("");
+  const [announcementPage, setAnnouncementPage] = useState(1);
   const [editBlock, setEditBlock] = useState<AdminContentBlock | null>(null);
   const [editAnn, setEditAnn] = useState<AdminAnnouncement | null>(null);
   const [creatingAnn, setCreatingAnn] = useState(false);
@@ -93,6 +98,23 @@ export function AdminContentPage() {
   const sortedBlocks = useMemo(
     () => [...blocks].sort((a, b) => a.block_key.localeCompare(b.block_key)),
     [blocks],
+  );
+
+  const filteredAnnouncements = useMemo(
+    () => announcements.filter((announcement) => {
+      const matchesKind = announcementFilter === "all" || announcement.kind === announcementFilter;
+      const query = announcementSearch.trim().toLowerCase();
+      return matchesKind && (!query || announcement.title.toLowerCase().includes(query));
+    }),
+    [announcements, announcementFilter, announcementSearch],
+  );
+  const selectedAnn = announcements.find((announcement) => announcement.id === selectedAnnId) || null;
+  const announcementPageSize = 6;
+  const announcementPageCount = Math.max(1, Math.ceil(filteredAnnouncements.length / announcementPageSize));
+  const safeAnnouncementPage = Math.min(announcementPage, announcementPageCount);
+  const pageAnnouncements = useMemo(
+    () => filteredAnnouncements.slice((safeAnnouncementPage - 1) * announcementPageSize, safeAnnouncementPage * announcementPageSize),
+    [filteredAnnouncements, safeAnnouncementPage],
   );
 
   function openBlock(b: AdminContentBlock) {
@@ -215,14 +237,6 @@ export function AdminContentPage() {
         <button className="backbtn" type="button" onClick={closeAnnModal} disabled={busy}>
           ← 返回公告列表
         </button>
-        <section className="hero card">
-          <div>
-            <div className="eyebrow">内容管理</div>
-            <h2>{creatingAnn ? "新建公告" : "编辑公告"}</h2>
-            <p>左侧编辑，右侧为参与端真实样式预览（含公告栏字体）。</p>
-          </div>
-        </section>
-
         <section className="card editor-workspace">
           <div className="scene-editor-body editor-split">
             <div className="scene-editor-form cms-form">
@@ -306,10 +320,7 @@ export function AdminContentPage() {
 
             <aside className="scene-editor-preview">
               <div className="scene-preview-toolbar">
-                <strong>参与端实时预览</strong>
-                <span className="ops-hint" style={{ margin: 0 }}>
-                  与公告栏字体、排版一致
-                </span>
+                <strong>预览</strong>
               </div>
               <div className="ann-editor-preview-frame notices-page">
                 <article
@@ -364,13 +375,6 @@ export function AdminContentPage() {
         >
           ← 返回平台文案
         </button>
-        <section className="hero card">
-          <div>
-            <div className="eyebrow">内容管理</div>
-<h2>{displayLabel("block_keys", editBlock.block_key, "未命名内容")}</h2>
-<p>修改后参与端立即生效</p>
-          </div>
-        </section>
         <section className="card editor-workspace editor-simple">
           <div className="cms-form" style={{ padding: "18px 22px" }}>
             <label className="field">
@@ -407,17 +411,7 @@ export function AdminContentPage() {
 
   return (
     <div className="page">
-      <section className="hero card">
-        <div>
-          <div className="eyebrow">内容管理</div>
-          <h2 className="shell-title-dup">公告与公共文案</h2>
-          <p>
-            系统公告通过顶栏铃铛展示；页面提示展示在对应实验页面内。场景选项文案请到「场景管理」。
-          </p>
-        </div>
-      </section>
-
-      <section className="card version-editor">
+      <section className="card version-editor" style={{ marginTop: 0 }}>
         <div className="tablehead">
           <div>
             <h3>平台显示版本号</h3>
@@ -469,25 +463,34 @@ export function AdminContentPage() {
       </div>
 
       {tab === "announcements" && (
-        <section className="card">
+        <section className="card announcement-center">
           <div className="tablehead">
-            <h3>系统公告（顶栏铃铛）</h3>
+            <h3>公告中心</h3>
             <button className="primary" type="button" onClick={openCreateAnn}>
               新建公告
             </button>
           </div>
-          <div className="manage-list">
-            {loading ? (
-              <AdminListStatus loading />
-            ) : (
-              <>
-                {announcements.map((a) => (
-                  <div className="manage-item" key={a.id}>
+          <div className="announcement-toolbar">
+            <div className="cms-tabs">
+              <button type="button" className={announcementFilter === "all" ? "active" : ""} onClick={() => { setAnnouncementFilter("all"); setAnnouncementPage(1); }}>全部</button>
+              <button type="button" className={announcementFilter === "notice" ? "active" : ""} onClick={() => { setAnnouncementFilter("notice"); setAnnouncementPage(1); }}>系统公告</button>
+              <button type="button" className={announcementFilter === "changelog" ? "active" : ""} onClick={() => { setAnnouncementFilter("changelog"); setAnnouncementPage(1); }}>更新日志</button>
+            </div>
+            <input className="search announcement-search" value={announcementSearch} onChange={(event) => { setAnnouncementSearch(event.target.value); setAnnouncementPage(1); }} placeholder="搜索标题" />
+          </div>
+          <div className="announcement-list-panel">
+            <div className="manage-list">
+              {loading ? (
+                <AdminListStatus loading />
+              ) : (
+                <>
+                  {pageAnnouncements.map((a) => (
+                  <button className={`announcement-row${a.id === selectedAnnId ? " selected" : ""}`} key={a.id} type="button" onClick={() => setSelectedAnnId(a.id)}>
                     <i>{a.kind === "changelog" ? "↺" : "!"}</i>
                     <div>
                       <b>
-                        {a.pinned ? "[置顶] " : ""}
                         {a.title}
+                        {a.pinned ? <span className="announcement-pin">置顶</span> : null}
                       </b>
                       <small>
 {displayLabel("announcement_kind", a.kind)} ·{" "}
@@ -500,22 +503,38 @@ export function AdminContentPage() {
                     <span className={`badge ${a.status === "published" ? "" : "warn"}`}>
 {displayLabel("content_status", a.status)}
                     </span>
-                    <div className="actions">
-                      <button type="button" onClick={() => openEditAnn(a)}>
-                        编辑
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => removeAnn(a)}>
-                        删除
-                      </button>
-                    </div>
-                  </div>
+                    <span className="announcement-more">›</span>
+                  </button>
                 ))}
-                {announcements.length === 0 && (
-                  <AdminListStatus empty emptyText="暂无公告，点击右上角新建" />
-                )}
-              </>
-            )}
+                  {filteredAnnouncements.length === 0 && (
+                    <AdminListStatus empty emptyText="暂无公告，点击右上角新建" />
+                  )}
+                </>
+              )}
+            </div>
+            <Pagination page={safeAnnouncementPage} pageCount={announcementPageCount} onChange={setAnnouncementPage} label="公告列表分页" />
           </div>
+          <aside className="announcement-detail">
+            {selectedAnn ? (
+              <>
+                <div className="announcement-detail-head">
+                  <div>
+                    <span className="announcement-kind-label">{displayLabel("announcement_kind", selectedAnn.kind)}</span>
+                    <h3>{selectedAnn.title}</h3>
+                    <small>{selectedAnn.published_at ? new Date(selectedAnn.published_at).toLocaleString("zh-CN") : "未发布"}</small>
+                  </div>
+                  <span className={`badge ${selectedAnn.status === "published" ? "" : "warn"}`}>{displayLabel("content_status", selectedAnn.status)}</span>
+                </div>
+                <div className="announcement-detail-body">
+                  <MarkdownBody content={selectedAnn.body || "暂无正文"} />
+                </div>
+                <div className="announcement-detail-actions">
+                  <button className="primary" type="button" onClick={() => openEditAnn(selectedAnn)}>编辑</button>
+                  <button className="secondary" type="button" disabled={busy} onClick={() => removeAnn(selectedAnn)}>删除</button>
+                </div>
+              </>
+            ) : <p className="announcement-detail-empty">选择一条公告查看详情</p>}
+          </aside>
         </section>
       )}
 

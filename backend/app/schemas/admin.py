@@ -14,6 +14,7 @@ class LeaderboardEntry(BaseModel):
 
 class LeaderboardOut(BaseModel):
     period: str = "all"
+    unlocked: bool = False
     items: list[LeaderboardEntry]
 
 
@@ -43,8 +44,14 @@ class AdminUserRow(BaseModel):
     age: int | None = None
     gender: str | None = None
     major: str | None = None
+    class_name: str | None = None
+    student_id: str | None = None
     profile_review_status: str = "incomplete"
     profile_review_note: str | None = None
+    current_manager_id: int | None = None
+    current_manager_public_id: str | None = None
+    current_manager_nickname: str | None = None
+    manager_history: list[dict] = Field(default_factory=list)
     created_at: datetime | None = None
     survey_started_at: datetime | None = None
     survey_submitted_at: datetime | None = None

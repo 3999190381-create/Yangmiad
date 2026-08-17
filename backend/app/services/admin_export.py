@@ -229,6 +229,11 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
     game_map, personality_map, response_map = _latest_user_state(
         db, [user.id for user in users]
     )
+    manager_ids = {u.current_manager_id for u in users if u.current_manager_id}
+    managers = {
+        manager.id: manager
+        for manager in db.query(User).filter(User.id.in_(manager_ids)).all()
+    } if manager_ids else {}
 
     if fmt == "json":
         records = []
@@ -238,6 +243,7 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
             response = response_map.get(u.id)
             status = _survey_status(response)
             quality = response.quality_passed if response else None
+            manager = managers.get(u.current_manager_id)
             records.append(
                 {
                     "id": u.id,
@@ -249,8 +255,17 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                     "age": u.age,
                     "gender": u.gender,
                     "major": u.major,
+                    "class_name": u.class_name,
+                    "student_id": u.student_id,
                     "profile_review_status": u.profile_review_status,
                     "profile_review_note": u.profile_review_note,
+                    "current_manager_id": manager.public_id if manager else None,
+                    "current_manager_nickname": manager.nickname if manager else None,
+                    "manager_history": list(u.manager_history or []),
+                    "survey_consent_confirmed_at": (
+                        u.survey_consent_confirmed_at.isoformat()
+                        if u.survey_consent_confirmed_at else None
+                    ),
                     "status": u.status,
                     "is_debug": bool(getattr(u, "is_debug", False)),
                     "survey_status": status,
@@ -280,8 +295,14 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         "年龄",
         "性别",
         "专业",
+        "班级",
+        "学号",
         "资料审核状态",
         "资料审核意见",
+        "当前负责人编号",
+        "当前负责人昵称",
+        "历史负责人",
+        "正式问卷开始确认时间",
         "账号状态",
         "调试账号",
         "问卷完成状态",
@@ -303,6 +324,11 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
         response = response_map.get(u.id)
         status = _survey_status(response)
         quality = response.quality_passed if response else None
+        manager = managers.get(u.current_manager_id)
+        history_text = "；".join(
+            f"{item.get('manager_public_id', '')} {item.get('manager_nickname', '')} 至 {item.get('transferred_at', '')}"
+            for item in (u.manager_history or [])
+        )
         rows.append(
             [
                 u.id,
@@ -314,8 +340,14 @@ def build_users_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
                 u.age if u.age is not None else "",
                 u.gender or "",
                 u.major or "",
+                u.class_name or "",
+                u.student_id or "",
                 u.profile_review_status or "incomplete",
                 u.profile_review_note or "",
+                manager.public_id if manager else "",
+                manager.nickname if manager else "",
+                history_text,
+                u.survey_consent_confirmed_at.isoformat() if u.survey_consent_confirmed_at else "",
                 _STATUS_ZH.get(u.status, u.status),
                 _bool_zh(getattr(u, "is_debug", False)),
                 status,

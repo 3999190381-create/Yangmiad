@@ -41,6 +41,10 @@ class SaveAnswersRequest(BaseModel):
         return self
 
 
+class SurveyStartConfirmationRequest(BaseModel):
+    phrase: str = Field(min_length=1, max_length=160)
+
+
 class AttentionAnswer(BaseModel):
     check_id: str = Field(min_length=1, max_length=32)
     value: int = Field(ge=1, le=5)

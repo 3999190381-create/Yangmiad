@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.api.auth import _public_id_for_user
 from app.core.database import Base
 from app.data.bfi44_seed import BFI44_ITEMS
 from app.core.security import (
@@ -31,9 +30,11 @@ from app.models.survey import (
     SurveyRetakeArchive,
 )
 from app.models.user import User
+from app.schemas.auth import ProfileUpdateRequest
 from app.schemas.survey import SaveAnswersRequest, SubmitSurveyRequest
 from app.services.bfi_scoring import check_quality
 from app.services.db_fixes import repair_pvp_timeout_choices
+from app.services.public_ids import assign_public_id
 from app.services.experiment_progress import personality_feedback_unlocked
 from app.services.game_comprehension import submit_comprehension
 from app.services.pvp import (
@@ -49,9 +50,9 @@ from app.api.pvp import (
     join_queue,
     submit_choice,
 )
-from app.api.admin import allow_survey_retake
+from app.api.admin import _transfer_sub_admin_team, allow_survey_retake
 from app.services.admin_export import export_dataset
-from app.api.survey import submit as submit_survey
+from app.api.survey import require_survey_access, submit as submit_survey
 
 
 class _FakeSession:
@@ -67,6 +68,27 @@ class _FakeSession:
 
 
 class EdgeRegressionTests(unittest.TestCase):
+    def test_profile_request_requires_a_ten_digit_student_id(self):
+        profile = ProfileUpdateRequest(
+            full_name="Test User",
+            birth_date="2000-01-01",
+            gender="male",
+            major="Economics",
+            class_name="Class 1",
+            student_id="0123456789",
+        )
+        self.assertEqual(profile.student_id, "0123456789")
+
+        with self.assertRaises(ValidationError):
+            ProfileUpdateRequest(
+                full_name="Test User",
+                birth_date="2000-01-01",
+                gender="male",
+                major="Economics",
+                class_name="Class 1",
+                student_id="123456789",
+            )
+
     def test_survey_submission_persists_quality_telemetry(self):
         engine = create_engine("sqlite:///:memory:")
         Base.metadata.create_all(engine)
@@ -76,6 +98,8 @@ class EdgeRegressionTests(unittest.TestCase):
                 email="telemetry@example.com",
                 password_hash="x",
                 nickname="telemetry",
+                profile_review_status="approved",
+                survey_consent_confirmed_at=datetime.now(UTC).replace(tzinfo=None),
             )
             instrument = SurveyInstrument(
                 code="BFI-44",
@@ -649,14 +673,49 @@ class EdgeRegressionTests(unittest.TestCase):
             self.assertEqual(raised.exception.status_code, 409)
             self.assertIn("只能参加一次", raised.exception.detail)
 
-    def test_public_id_comes_from_database_id(self):
-        self.assertEqual(_public_id_for_user(1), "U-1001")
-        self.assertEqual(_public_id_for_user(42), "U-1042")
-        # 注册占位 public_id 必须 ≤ 列宽 32
-        from uuid import uuid4
+    def test_public_ids_use_independent_role_sequences(self):
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            users = [
+                User(public_id="tmp-1", email="p1@example.com", password_hash="x", nickname="p1", role="participant"),
+                User(public_id="tmp-2", email="s1@example.com", password_hash="x", nickname="s1", role="sub_admin"),
+                User(public_id="tmp-3", email="p2@example.com", password_hash="x", nickname="p2", role="participant"),
+            ]
+            db.add_all(users)
+            db.flush()
+            for user in users:
+                assign_public_id(db, user)
+            self.assertEqual([user.public_id for user in users], ["ID-0001", "SUB-0001", "ID-0002"])
 
-        pending = f"P-{uuid4().hex[:28]}"
-        self.assertLessEqual(len(pending), 32)
+    def test_formal_survey_requires_approved_confirmed_participant(self):
+        user = User(public_id="ID-0001", email="p@example.com", password_hash="x", nickname="p", role="participant")
+        with self.assertRaises(HTTPException):
+            require_survey_access(user)
+        user.profile_review_status = "approved"
+        with self.assertRaises(HTTPException):
+            require_survey_access(user)
+        user.survey_consent_confirmed_at = datetime.now(UTC)
+        require_survey_access(user)
+        user.role = "sub_admin"
+        with self.assertRaises(HTTPException):
+            require_survey_access(user)
+
+    def test_team_transfer_preserves_previous_manager(self):
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            source = User(public_id="SUB-0001", email="a@example.com", password_hash="x", nickname="A", role="sub_admin")
+            target = User(public_id="SUB-0002", email="b@example.com", password_hash="x", nickname="B", role="sub_admin")
+            actor = User(public_id="ADM-0001", email="admin@example.com", password_hash="x", nickname="admin", role="super_admin")
+            db.add_all([source, target, actor])
+            db.flush()
+            participant = User(public_id="ID-0001", email="p@example.com", password_hash="x", nickname="p", current_manager_id=source.id)
+            db.add(participant)
+            db.commit()
+            self.assertEqual(_transfer_sub_admin_team(db, source, target, actor), 1)
+            self.assertEqual(participant.current_manager_id, target.id)
+            self.assertEqual(participant.manager_history[0]["manager_public_id"], "SUB-0001")
 
     def test_duplicate_survey_item_is_rejected_before_database_write(self):
         with self.assertRaises(ValidationError):

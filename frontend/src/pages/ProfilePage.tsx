@@ -3,10 +3,12 @@ import { ApiError } from "../api/client";
 import * as authApi from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { isStaff } from "../lib/roles";
 
 export function ProfilePage() {
   const { user, logout, refresh } = useAuth();
   const { toast } = useToast();
+  const staff = isStaff(user?.role);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -17,6 +19,8 @@ export function ProfilePage() {
   const [birthDate, setBirthDate] = useState(user?.birth_date || "");
   const [gender, setGender] = useState(user?.gender || "");
   const [major, setMajor] = useState(user?.major || "");
+  const [className, setClassName] = useState(user?.class_name || "");
+  const [studentId, setStudentId] = useState(user?.student_id || "");
 
   function switchAccount() {
     logout();
@@ -61,6 +65,10 @@ export function ProfilePage() {
 
   async function onProfileSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!/^\d{10}$/.test(studentId.trim())) {
+      toast("学号需为 10 位数字");
+      return;
+    }
     setProfileBusy(true);
     try {
       await authApi.updateProfile({
@@ -68,6 +76,8 @@ export function ProfilePage() {
         birth_date: birthDate,
         gender,
         major: major.trim(),
+        class_name: className.trim(),
+        student_id: studentId.trim(),
       });
       await refresh();
       toast("个人资料已提交，等待管理员审核");
@@ -80,18 +90,13 @@ export function ProfilePage() {
 
   return (
     <div className="page">
-      <section className="hero card">
-        <div>
-          <div className="eyebrow">我的账号</div>
-          <h2 className="shell-title-dup">我的账号</h2>
-          <p>查看基本信息，并在需要时自行修改登录密码。</p>
-        </div>
+      <div className="profile-page-actions">
         <button className="secondary" type="button" onClick={switchAccount}>
           切换账号
         </button>
-      </section>
+      </div>
 
-      <section className="card" style={{ marginTop: 18, padding: 22 }}>
+      <section className="card" style={{ marginTop: 0, padding: 22 }}>
         <div className="tablehead" style={{ border: 0, padding: 0, marginBottom: 16 }}>
           <h3>账号信息</h3>
         </div>
@@ -111,7 +116,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="card profile-review-card" style={{ marginTop: 18, padding: 22 }}>
+      {!staff ? <section className="card profile-review-card" style={{ marginTop: 18, padding: 22 }}>
         <div className="tablehead" style={{ border: 0, padding: 0, marginBottom: 16 }}>
           <div>
             <div className="eyebrow">研究资料</div>
@@ -143,13 +148,19 @@ export function ProfilePage() {
           <label className="field">专业
             <input value={major} onChange={(e) => setMajor(e.target.value)} placeholder="例如：经济学" required minLength={2} />
           </label>
+          <label className="field">班级
+            <input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="例如：2024 级 1 班" required maxLength={128} />
+          </label>
+          <label className="field">学号
+            <input value={studentId} onChange={(e) => setStudentId(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" pattern="[0-9]{10}" placeholder="10 位学号" required maxLength={10} />
+          </label>
           <div className="cms-form-actions">
             <button className="primary" type="submit" disabled={profileBusy}>
               {profileBusy ? "提交中…" : user?.profile_review_status === "approved" ? "更新并重新审核" : "提交审核"}
             </button>
           </div>
         </form>
-      </section>
+      </section> : null}
 
       <section className="card" style={{ marginTop: 18, padding: 22 }}>
         <div className="tablehead" style={{ border: 0, padding: 0, marginBottom: 16 }}>

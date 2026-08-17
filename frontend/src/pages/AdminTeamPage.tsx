@@ -113,13 +113,6 @@ export function AdminTeamPage({ onNavigate }: Props) {
 
   return (
     <div className="page team-page">
-      <section className="hero card" style={{ marginBottom: 18 }}>
-        <div>
-          <div className="eyebrow">我的团队</div>
-          <h2 className="shell-title-dup">团队概览</h2>
-          <p>只展示团队层面的进展与异常。具体人员请到「我的参与者」查找与管理。</p>
-        </div>
-      </section>
       <div className="ops-meta">
         <span>仅统计你转发的邀请码招募的参与者</span>
         <span>更新于 {formatTime(updated_at)}</span>

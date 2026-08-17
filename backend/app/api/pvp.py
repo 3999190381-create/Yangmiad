@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_participant
 from app.core.database import get_db
 from app.data.bfi44_seed import INSTRUMENT_CODE
 from app.data.stag_hunt_seed import STAG_HUNT_CODE
@@ -98,7 +98,7 @@ def _successor_for(db: Session, match: PvpMatch, user_id: int) -> PvpMatch | Non
 def join_queue(
     scene_key: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """加入唯一一次真人配对；两个必做场景均由同一对手连续完成。"""
     _require_survey(db, current_user)
@@ -176,7 +176,7 @@ def join_queue(
 @router.post("/queue/cancel")
 def cancel_queue(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """取消等待中的匹配。若已开局则无法取消，返回当前对局信息。"""
     waiting = (
@@ -207,7 +207,7 @@ def cancel_queue(
 def get_match(
     match_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     match = db.get(PvpMatch, match_id)
     if match is None or seat_of(match, current_user.id) is None:
@@ -240,7 +240,7 @@ def submit_choice(
     match_id: int,
     body: PvpChoiceBody,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     match = db.get(PvpMatch, match_id)
     if match is None or seat_of(match, current_user.id) is None:

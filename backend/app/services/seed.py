@@ -20,6 +20,7 @@ from app.models.survey import SurveyInstrument, SurveyItem
 from app.models.user import User
 from app.core.config import settings
 from app.core.security import hash_password
+from app.services.public_ids import assign_public_id
 
 
 def seed_bfi44_if_needed(db: Session) -> None:
@@ -117,9 +118,8 @@ def seed_admin_if_needed(db: Session) -> None:
             raise RuntimeError(
                 "首次创建管理员前必须设置环境变量 SEED_ADMIN_PASSWORD。"
             )
-        count = db.query(User).count()
         admin = User(
-            public_id=f"U-{1001 + count}",
+            public_id="PENDING-ADMIN",
             email=email,
             password_hash=hash_password(password),
             nickname=settings.seed_admin_nickname,
@@ -128,6 +128,8 @@ def seed_admin_if_needed(db: Session) -> None:
             is_debug=False,
         )
         db.add(admin)
+        db.flush()
+        assign_public_id(db, admin)
     else:
         admin.role = ROLE_SUPER
         admin.status = "active"
@@ -179,9 +181,8 @@ def seed_sudo_if_needed(db: Session) -> None:
                 "无法创建 sudo 账号"
             )
             return
-        count = db.query(User).count()
         user = User(
-            public_id=f"U-{1001 + count}",
+            public_id="PENDING-SUDO",
             email=email,
             password_hash=hash_password(password),
             nickname=nickname,
@@ -190,6 +191,8 @@ def seed_sudo_if_needed(db: Session) -> None:
             is_debug=True,
         )
         db.add(user)
+        db.flush()
+        assign_public_id(db, user)
         print(f"[yangmind] 已创建调试账号 {nickname}（role=sudo）")
     else:
         user.role = ROLE_SUDO

@@ -51,6 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh().finally(() => setLoading(false));
   }, [refresh]);
 
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener("ym:auth-expired", onExpired);
+    return () => window.removeEventListener("ym:auth-expired", onExpired);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login({ email, password });
     setToken(res.access_token);

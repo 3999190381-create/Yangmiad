@@ -19,11 +19,7 @@ const CARDS: ExportCard[] = [
     layer: "participants",
     defaultName: "users",
     summary: "每位参与者一行：账号信息、问卷完成与质量状态、大五人格得分与摘要、博弈场次与总分。",
-    details: [
-      "适合做被试名单与总体描述统计",
-      "表格文件为中文表头，方便用 Excel 打开",
-      "原始数据文件保留完整结构，方便进一步分析",
-    ],
+    details: ["适合做参与者名单与总体描述统计"],
   },
   {
     kind: "survey-answers",
@@ -42,10 +38,7 @@ const CARDS: ExportCard[] = [
     layer: "问卷层 · 质量",
     defaultName: "survey_quality",
     summary: "每位答卷一行：是否通过、注意力题、自报认真程度、时长、失焦、硬排除与软标记、管理员复核。",
-    details: [
-      "表格文件已把质量指标拆成可读中文列",
-      "原始数据文件保留完整质量标记结构",
-    ],
+    details: ["包含问卷质量与管理员复核结果"],
   },
   {
     kind: "runs",
@@ -53,10 +46,7 @@ const CARDS: ExportCard[] = [
     layer: "runs",
     defaultName: "runs",
     summary: "每位参与者每轮一行：场景、对局与轮次、双方选项与得分、决策时间、超时、双方问卷质量与理解测试。",
-    details: [
-      "含「可用于主分析」等研究筛选字段",
-      "文件名默认 runs，与分析约定一致",
-    ],
+    details: ["包含场景、轮次、选择、得分与质量结果"],
   },
 ];
 
@@ -90,18 +80,9 @@ export function AdminExportPage() {
 
   return (
     <div className="page">
-      <section className="export-hero card">
-        <div className="eyebrow">实验管理</div>
-        <h2 className="shell-title-dup">数据导出</h2>
-        <p>
-          按数据类型导出分析文件。导出前请确认格式、文件名与范围；全局运营请到「运营总览」。
-        </p>
-      </section>
-
       <div className="export-grid">
         {CARDS.map((card) => (
           <article key={card.kind} className="export-block card">
-            <div className="eyebrow">{card.layer}</div>
             <h3>{card.title}</h3>
             <p>{card.summary}</p>
             <ul>
@@ -153,7 +134,7 @@ export function AdminExportPage() {
                     checked={format === "json"}
                     onChange={() => setFormat("json")}
                   />
-                  原始数据 JSON（完整结构）
+                JSON 文件
                 </label>
               </fieldset>
               <label className="field">

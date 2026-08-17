@@ -63,6 +63,7 @@ def on_startup():
             ensure_nickname_unique_index,
             ensure_rbac_schema,
             ensure_research_workflow_schema,
+            normalize_user_public_ids_and_managers,
             ensure_runtime_query_indexes,
             ensure_survey_response_unique_index,
             repair_pvp_timeout_choices,
@@ -76,6 +77,7 @@ def on_startup():
         ensure_runtime_query_indexes(engine)
         repair_pvp_timeout_choices(db)
         seed_all(db)
+        normalize_user_public_ids_and_managers(db)
     finally:
         db.close()
 

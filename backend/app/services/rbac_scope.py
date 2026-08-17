@@ -1,4 +1,4 @@
-"""子管数据范围：只能触达自己名下员工邀请码招来的参与者。"""
+"""子管数据范围：只能触达当前归属自己的参与者。"""
 
 from __future__ import annotations
 
@@ -21,16 +21,13 @@ def owned_invite_ids(db: Session, sub_admin_id: int) -> list[int]:
 
 
 def participant_query_for_staff(db: Session, staff: User):
-    """返回员工用户查询：总管看正式 participant；sudo 可见调试用户；子管只看名下。"""
+    """返回参与者查询：总管看正式 participant；sudo 可见调试用户；子管只看名下。"""
     q = db.query(User).filter(User.role == ROLE_PARTICIPANT)
     if is_super_admin(staff):
         if not is_sudo(staff):
             q = q.filter(User.is_debug.is_(False))
         return q
-    ids = owned_invite_ids(db, staff.id)
-    if not ids:
-        return q.filter(false())
-    return q.filter(User.invited_by_code_id.in_(ids))
+    return q.filter(User.current_manager_id == staff.id)
 
 
 def assert_can_manage_participant(db: Session, staff: User, target: User | None) -> None:
@@ -40,8 +37,7 @@ def assert_can_manage_participant(db: Session, staff: User, target: User | None)
         if not is_sudo(staff) and getattr(target, "is_debug", False):
             raise HTTPException(status_code=404, detail="用户不存在")
         return
-    ids = owned_invite_ids(db, staff.id)
-    if not target.invited_by_code_id or target.invited_by_code_id not in ids:
+    if target.current_manager_id != staff.id:
         raise HTTPException(status_code=403, detail="无权管理该用户")
 
 

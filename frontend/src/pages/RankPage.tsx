@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { getLeaderboard, type LeaderboardEntry } from "../api/admin";
 import { LabLoader } from "../components/LabLoader";
+import { Pagination } from "../components/Pagination";
 import { useToast } from "../context/ToastContext";
 import { useSiteContent } from "../hooks/useSite";
 
@@ -12,15 +13,21 @@ export function RankPage() {
   const { byKey: content } = useSiteContent();
   const [period, setPeriod] = useState<Period>("weekly");
   const [items, setItems] = useState<LeaderboardEntry[]>([]);
+  const [unlocked, setUnlocked] = useState(false);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     getLeaderboard(period)
       .then((res) => {
-        if (!cancelled) setItems(res.items);
+        if (!cancelled) {
+          setItems(res.items);
+          setUnlocked(res.unlocked);
+        }
       })
       .catch((e) => {
         if (!cancelled) toast(e instanceof ApiError ? e.message : "加载排行榜失败");
@@ -36,6 +43,9 @@ export function RankPage() {
   const filtered = items.filter(
     (x) => !q || x.nickname.includes(q) || x.public_id.includes(q),
   );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const hero = content["rank.hero"];
 
   return (
@@ -98,7 +108,7 @@ export function RankPage() {
           </div>
         )}
         {!loading &&
-          filtered.map((u, i) => (
+          pageItems.map((u, i) => (
             <div
               className="row rank-row rank-row-in"
               key={`${period}-${u.public_id}`}
@@ -114,11 +124,16 @@ export function RankPage() {
               <b>{u.total_score}</b>
             </div>
           ))}
-        {!loading && filtered.length === 0 && (
+        {!loading && !unlocked ? (
+          <div className="row" style={{ gridTemplateColumns: "1fr" }}>
+            <span>完成全部正式实验后开放匿名排行榜</span>
+          </div>
+        ) : !loading && filtered.length === 0 ? (
           <div className="row" style={{ gridTemplateColumns: "1fr" }}>
             <span>{period === "weekly" ? "本周暂无已完成对局" : "暂无数据"}</span>
           </div>
-        )}
+        ) : null}
+        {unlocked ? <Pagination page={safePage} pageCount={pageCount} onChange={setPage} label="排行榜分页" /> : null}
       </section>
     </div>
   );

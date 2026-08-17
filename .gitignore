@@ -41,3 +41,7 @@ npm-debug.log*
 
 # Local archives
 *.zip
+
+# Local work directories
+work/
+.work/

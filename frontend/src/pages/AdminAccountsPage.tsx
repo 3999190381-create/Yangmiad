@@ -12,6 +12,7 @@ import {
   type SubAdmin,
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
+import { Pagination } from "../components/Pagination";
 import { ModalOverlay } from "../components/ModalPortal";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -51,6 +52,17 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [moreOpenId, setMoreOpenId] = useState<number | null>(null);
+  const [invitePage, setInvitePage] = useState(1);
+  const [subAdminPage, setSubAdminPage] = useState(1);
+  const [subAdminStatus, setSubAdminStatus] = useState<"active" | "disabled">("active");
+  const [disableCandidate, setDisableCandidate] = useState<SubAdmin | null>(null);
+  const [transferTargetId, setTransferTargetId] = useState<number | "">("");
+  const listPageSize = 10;
+  const invitePageCount = Math.max(1, Math.ceil(invites.length / listPageSize));
+  const filteredSubAdmins = subAdmins.filter((item) => item.status === subAdminStatus);
+  const subAdminPageCount = Math.max(1, Math.ceil(filteredSubAdmins.length / listPageSize));
+  const visibleInvites = invites.slice((invitePage - 1) * listPageSize, invitePage * listPageSize);
+  const visibleSubAdmins = filteredSubAdmins.slice((subAdminPage - 1) * listPageSize, subAdminPage * listPageSize);
   const [assignId, setAssignId] = useState<number | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
@@ -134,6 +146,11 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
 
   async function toggleSubAdmin(s: SubAdmin) {
     const next = s.status === "active" ? "disabled" : "active";
+    if (next === "disabled") {
+      setDisableCandidate(s);
+      setTransferTargetId("");
+      return;
+    }
     setBusy(true);
     try {
       await setUserStatus(s.id, next);
@@ -141,6 +158,28 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
       toast(next === "active" ? "已启用子管理员" : "已禁用子管理员");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "操作失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDisableSubAdmin() {
+    if (!disableCandidate) return;
+    setBusy(true);
+    try {
+      await setUserStatus(
+        disableCandidate.id,
+        "disabled",
+        transferTargetId === "" ? undefined : Number(transferTargetId),
+      );
+      setDisableCandidate(null);
+      setTransferTargetId("");
+      setSubAdminStatus("disabled");
+      setSubAdminPage(1);
+      await load({ silent: true });
+      toast("已禁用子管理员，相关团队已按选择完成处理");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "禁用失败");
     } finally {
       setBusy(false);
     }
@@ -180,8 +219,14 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
       {showSubAdmins ? (
         <section className="table card" style={{ marginTop: 0 }}>
           <div className="tablehead">
-            <h3>子管理员列表</h3>
-            <span style={{ opacity: 0.65, fontSize: 13 }}>{subAdmins.length} 人</span>
+            <div>
+              <h3>子管理员</h3>
+              <div className="cms-tabs" style={{ marginTop: 10 }}>
+                <button className={subAdminStatus === "active" ? "active" : ""} type="button" onClick={() => { setSubAdminStatus("active"); setSubAdminPage(1); }}>启用列表</button>
+                <button className={subAdminStatus === "disabled" ? "active" : ""} type="button" onClick={() => { setSubAdminStatus("disabled"); setSubAdminPage(1); }}>禁用列表</button>
+              </div>
+            </div>
+            <span style={{ opacity: 0.65, fontSize: 13 }}>{filteredSubAdmins.length} 人</span>
           </div>
           <div
             className="row header sub-admin-head"
@@ -196,13 +241,13 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
           </div>
           {loading ? (
             <AdminListStatus loading />
-          ) : subAdmins.length === 0 ? (
+          ) : filteredSubAdmins.length === 0 ? (
             <AdminListStatus
               empty
-              emptyText="还没有子管理员。去「邀请码」创建子管码，对方注册后会出现在这里。"
+              emptyText={subAdminStatus === "active" ? "当前没有启用的子管理员" : "当前没有已禁用的子管理员"}
             />
           ) : (
-            subAdmins.map((s) => (
+            visibleSubAdmins.map((s) => (
               <div
                 className="row sub-admin-row"
                 key={s.id}
@@ -210,7 +255,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
               >
                 <span>
                   <b>{s.nickname}</b>
-                  {s.is_debug ? (
+                  {import.meta.env.DEV && s.is_debug ? (
                     <small style={{ display: "block", color: "#8a5a10" }}>调试账号</small>
                   ) : null}
                   <small style={{ display: "block", opacity: 0.7 }}>{s.public_id}</small>
@@ -234,6 +279,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
               </div>
             ))
           )}
+          <Pagination page={Math.min(subAdminPage, subAdminPageCount)} pageCount={subAdminPageCount} onChange={setSubAdminPage} label="子管理员列表分页" />
         </section>
       ) : null}
 
@@ -274,11 +320,11 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
               emptyText={superAdmin ? "暂无邀请码，点击右上角新建" : "总管还没给你分配邀请码"}
             />
           ) : (
-            invites.map((inv) => (
+            visibleInvites.map((inv) => (
               <div className="row invite-row invite-row-compact" key={inv.id}>
                 <b className="invite-code-cell">
                   {inv.code}
-                  {inv.is_debug ? <small className="invite-debug-tag">调试</small> : null}
+                  {import.meta.env.DEV && inv.is_debug ? <small className="invite-debug-tag">调试</small> : null}
                   {inv.note ? <small className="invite-note-tag">{inv.note}</small> : null}
                 </b>
                 <span>{displayLabel("invite_kind", inv.kind)}</span>
@@ -346,6 +392,7 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
               </div>
             ))
           )}
+          <Pagination page={Math.min(invitePage, invitePageCount)} pageCount={invitePageCount} onChange={setInvitePage} label="邀请码列表分页" />
         </section>
       ) : null}
 
@@ -475,6 +522,36 @@ export function AdminAccountsPage({ section = "invites" }: Props) {
                   </label>
                 );
               })()}
+            </div>
+          </section>
+        </ModalOverlay>
+      ) : null}
+
+      {disableCandidate ? (
+        <ModalOverlay onClose={() => setDisableCandidate(null)}>
+          <section className="profile-modal" role="dialog" onClick={(event) => event.stopPropagation()}>
+            <header className="profile-modal-head">
+              <div>
+                <b>禁用子管理员</b>
+                <small>{disableCandidate.nickname} · {disableCandidate.public_id}</small>
+              </div>
+              <button type="button" onClick={() => setDisableCandidate(null)} aria-label="关闭">×</button>
+            </header>
+            <div className="profile-modal-body">
+              <p>该账号禁用后会移入“禁用列表”，编号永久保留。若其名下仍有参与者或邀请码，必须先选择接收团队的子管。</p>
+              <label className="field">
+                团队接收人
+                <select value={transferTargetId} onChange={(event) => setTransferTargetId(event.target.value === "" ? "" : Number(event.target.value))}>
+                  <option value="">没有团队时可直接禁用</option>
+                  {activeSubAdmins.filter((item) => item.id !== disableCandidate.id).map((item) => (
+                    <option key={item.id} value={item.id}>{item.nickname} · {item.public_id}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="cms-form-actions">
+                <button className="secondary" type="button" onClick={() => setDisableCandidate(null)}>取消</button>
+                <button className="primary" type="button" disabled={busy} onClick={confirmDisableSubAdmin}>{busy ? "处理中…" : "确认禁用"}</button>
+              </div>
             </div>
           </section>
         </ModalOverlay>

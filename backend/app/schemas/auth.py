@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
@@ -30,8 +30,12 @@ class UserOut(BaseModel):
     age: int | None = None
     gender: str | None = None
     major: str | None = None
+    class_name: str | None = None
+    student_id: str | None = None
     profile_review_status: str = "incomplete"
     profile_review_note: str | None = None
+    survey_consent_confirmed: bool = False
+    survey_consent_confirmed_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -52,6 +56,8 @@ class ProfileUpdateRequest(BaseModel):
     birth_date: date
     gender: str = Field(pattern="^(female|male|non_binary|prefer_not_to_say)$")
     major: str = Field(min_length=2, max_length=128)
+    class_name: str = Field(min_length=1, max_length=128)
+    student_id: str = Field(pattern=r"^\d{10}$")
 
     @model_validator(mode="after")
     def validate_birth_date(self):

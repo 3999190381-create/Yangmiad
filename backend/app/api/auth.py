@@ -28,12 +28,10 @@ from app.schemas.auth import (
     UserOut,
 )
 from app.services.sudo_reset import reset_sudo_progress
+from app.services.public_ids import assign_public_id
+from app.models.survey import SurveyResponse
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-
-
-def _public_id_for_user(user_id: int) -> str:
-    return f"U-{1000 + user_id}"
 
 
 def _normalize_login(raw: str) -> str:
@@ -88,7 +86,7 @@ def _load_valid_invite(db: Session, raw: str) -> InviteCode:
     if kind == INVITE_KIND_PARTICIPANT and invite.owner_id is None:
         raise HTTPException(
             status_code=400,
-            detail="该员工邀请码尚未分配给子管理员，暂时无法使用",
+            detail="该参与者邀请码尚未分配给子管理员，暂时无法使用",
         )
     if invite.max_uses > 0 and invite.used_count >= invite.max_uses:
         raise HTTPException(status_code=400, detail="邀请码已用完")
@@ -158,10 +156,12 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
             status="active",
             is_debug=bool(getattr(invite, "is_debug", False)),
             invited_by_code_id=invite.id,
+            current_manager_id=invite.owner_id if role == ROLE_PARTICIPANT else None,
+            manager_history=[],
         )
         db.add(user)
         db.flush()
-        user.public_id = _public_id_for_user(user.id)
+        assign_public_id(db, user)
         db.add(
             AccountEvent(
                 user_id=user.id,
@@ -212,10 +212,21 @@ def update_profile(
     current_user: User = Depends(get_current_user),
 ):
     """参与者完善实名研究资料；每次修改后重新进入审核队列。"""
+    if current_user.role != ROLE_PARTICIPANT:
+        raise HTTPException(status_code=403, detail="只有参与者需要填写研究资料")
+    submitted = (
+        db.query(SurveyResponse.id)
+        .filter(SurveyResponse.user_id == current_user.id, SurveyResponse.status == "submitted")
+        .first()
+    )
+    if submitted:
+        raise HTTPException(status_code=409, detail="正式问卷已提交，个人资料已锁定；如需修改请联系管理员")
     current_user.full_name = body.full_name.strip()
     current_user.birth_date = body.birth_date
     current_user.gender = body.gender
     current_user.major = body.major.strip()
+    current_user.class_name = body.class_name.strip()
+    current_user.student_id = body.student_id
     current_user.profile_review_status = "pending"
     current_user.profile_review_note = None
     current_user.profile_reviewed_by = None

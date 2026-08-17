@@ -282,20 +282,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
         <button className="backbtn" type="button" onClick={closeEdit} disabled={busy}>
           ← 返回场景列表
         </button>
-        <section className="hero card">
-          <div>
-            <div className="eyebrow">场景管理</div>
-            <h2>
-              编辑场景{editScene.no}：{form.title || editScene.title}
-            </h2>
-            <p>
-              {displayLabel("scene_keys", editScene.scene_key, "未命名场景")}
-              {editExp ? ` · ${editExp.title}` : ""}
-              。按页签组织配置；保存后可预览参与端。
-            </p>
-          </div>
-        </section>
-
         <div className="editor-tabs" role="tablist">
           {EDIT_TABS.map((t) => (
             <button
@@ -484,10 +470,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
 
               {editTab === "publish" ? (
                 <>
-                  <p className="ops-hint">
-                    保存修改后，可用下方「保存并预览参与端」进入完整参与流程（不产生正式数据）。
-                    右侧为即时卡片预览，无需先保存。
-                  </p>
                   <ul className="ops-hint" style={{ margin: 0, paddingLeft: 18 }}>
                     <li>场景运行状态：{form.enabled ? "开放" : "暂停"}</li>
                     <li>实验状态：{experimentStatusLabel(editExp?.status || "draft")}</li>
@@ -499,7 +481,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
 
             <aside className={`scene-editor-preview${editorMode === "preview" ? " is-full" : ""}`}>
               <div className="scene-preview-toolbar">
-                <strong>参与端实时预览</strong>
+                <strong>预览</strong>
                 <div className="scene-preview-modes">
                   <button
                     type="button"
@@ -517,7 +499,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                   </button>
                 </div>
               </div>
-              <p className="ops-hint">左侧修改会立即反映在下方，无需先保存。</p>
               <div
                 className={`scene-preview-frame${previewMode === "mobile" ? " is-mobile" : ""}`}
               >
@@ -551,7 +532,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                 </article>
 
                 <div className="scene-preview-choices">
-                  <div className="eyebrow">对局选项预览</div>
                   <div className="choice-buttons">
                     <button className="choice-btn" type="button" tabIndex={-1}>
                       <b>A · {form.option_a || "选项 A"}</b>
@@ -599,7 +579,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                   }
                   void saveScene("publish", true);
                 }}
-                title="保存后进入预览参与端"
+                title="发布并查看参与端"
               >
                 发布并查看参与端
               </button>
@@ -612,22 +592,9 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
 
   return (
     <div className="page">
-      <section className="hero card">
-        <div>
-          <div className="eyebrow">实验管理</div>
-          <h2 className="shell-title-dup">场景管理</h2>
-          <p>
-            配置实验场景文案、开放状态与参与端展示。侧栏底部可「预览参与端」完整走流程。
-          </p>
-        </div>
-      </section>
-
-      <section className="card" style={{ marginTop: 18 }}>
+      <section className="card" style={{ marginTop: 0 }}>
         <div className="tablehead">
           <h3>实验与场景</h3>
-          <span style={{ fontSize: 12, color: "#999" }}>
-            状态：草稿 / 开放 / 暂停 / 归档 · 暂停 ≠ 归档
-          </span>
         </div>
         <div className="manage-list">
           {loading ? (

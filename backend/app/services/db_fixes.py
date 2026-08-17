@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from app.models.game import GameRound
 from app.models.match import PvpMatch, PvpRound
 from app.models.survey import PersonalityScore, SurveyAnswer, SurveyResponse
+from app.models.user import User
+from app.models.admin_extra import InviteCode
+from app.services.public_ids import prefix_for_role
 
 
 def _existing_columns(engine, table: str) -> set[str]:
@@ -115,10 +118,16 @@ def ensure_research_workflow_schema(engine) -> None:
             ("birth_date", "DATE"),
             ("gender", "VARCHAR(24)"),
             ("major", "VARCHAR(128)"),
+            ("class_name", "VARCHAR(128)"),
+            ("student_id", "VARCHAR(10)"),
             ("profile_review_status", "VARCHAR(32) DEFAULT 'incomplete'"),
             ("profile_review_note", "TEXT"),
             ("profile_reviewed_by", "INTEGER"),
             ("profile_reviewed_at", "TIMESTAMP"),
+            ("current_manager_id", "INTEGER"),
+            ("manager_history", "JSON"),
+            ("survey_consent_phrase", "VARCHAR(160)"),
+            ("survey_consent_confirmed_at", "TIMESTAMP"),
         ],
         "survey_quality_telemetry": [
             ("click_count", "INTEGER DEFAULT 0"),
@@ -144,6 +153,33 @@ def ensure_research_workflow_schema(engine) -> None:
                     "WHERE profile_review_status IS NULL OR profile_review_status = ''"
                 )
             )
+
+
+def normalize_user_public_ids_and_managers(db: Session) -> None:
+    """Backfill explicit manager ownership and role-specific stable public IDs."""
+    users = db.query(User).order_by(User.id.asc()).all()
+    expected: dict[int, str] = {}
+    counters: dict[str, int] = {}
+    for user in users:
+        prefix = prefix_for_role(user.role)
+        counters[prefix] = counters.get(prefix, 0) + 1
+        expected[user.id] = f"{prefix}-{counters[prefix]:04d}"
+
+    if any(user.public_id != expected[user.id] for user in users):
+        for user in users:
+            user.public_id = f"MIGRATING-{user.id}"
+        db.flush()
+        for user in users:
+            user.public_id = expected[user.id]
+
+    invites = {row.id: row for row in db.query(InviteCode).all()}
+    for user in users:
+        if user.role != "participant" or user.current_manager_id is not None:
+            continue
+        invite = invites.get(user.invited_by_code_id)
+        if invite and invite.owner_id:
+            user.current_manager_id = invite.owner_id
+    db.commit()
 
 
 

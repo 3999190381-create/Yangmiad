@@ -10,11 +10,13 @@ import {
   reviewUserProfile,
   reviewSurveyQuality,
   setUserStatus,
+  updateUserProfile,
   type AdminPersonality,
   type AdminUser,
   type SurveyQualityReview,
 } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
+import { Pagination } from "../components/Pagination";
 import { ModalOverlay } from "../components/ModalPortal";
 import { PersonalityPortrait } from "../components/PersonalityPortrait";
 import { useAuth } from "../context/AuthContext";
@@ -50,6 +52,7 @@ function stageRank(u: AdminUser): number {
   return 1;
 }
 
+
 export function AdminUsersPage() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -68,6 +71,7 @@ export function AdminUsersPage() {
   const [qualityReview, setQualityReview] = useState<SurveyQualityReview | null>(null);
   const [qualityReviewUser, setQualityReviewUser] = useState<AdminUser | null>(null);
   const [reviewReason, setReviewReason] = useState("");
+  const [profileEdit, setProfileEdit] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -340,6 +344,28 @@ export function AdminUsersPage() {
     }
   }
 
+  async function saveProfileEdit() {
+    if (!profileEdit) return;
+    setBusy(true);
+    try {
+      const updated = await updateUserProfile(profileEdit.id, {
+        full_name: profileEdit.full_name || "",
+        birth_date: profileEdit.birth_date || "",
+        gender: profileEdit.gender || "",
+        major: profileEdit.major || "",
+        class_name: profileEdit.class_name || "",
+        student_id: profileEdit.student_id || "",
+      });
+      patchUserInList(updated.id, updated);
+      setProfileEdit(null);
+      toast("参与者资料已修正");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "资料修改失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const pageIds = pageItems.map((u) => u.id);
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
 
@@ -522,7 +548,7 @@ export function AdminUsersPage() {
                   <i>{u.nickname.slice(0, 1)}</i>
                   <b>
                     {u.nickname}
-                    {u.is_debug ? (
+                  {import.meta.env.DEV && u.is_debug ? (
                       <span className="badge debug" style={{ marginLeft: 8 }}>
                         调试
                       </span>
@@ -618,29 +644,7 @@ export function AdminUsersPage() {
             ))
           )}
 
-          {filtered.length > 0 ? (
-            <div className="user-pagination">
-              <button
-                type="button"
-                className="secondary"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                上一页
-              </button>
-              <span>
-                第 {safePage} / {pageCount} 页
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={safePage >= pageCount}
-                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-              >
-                下一页
-              </button>
-            </div>
-          ) : null}
+          <Pagination page={safePage} pageCount={pageCount} onChange={setPage} label="参与者列表分页" />
         </section>
       )}
 
@@ -690,6 +694,10 @@ export function AdminUsersPage() {
                     年龄：{detail.age ?? "—"} · 出生日期：{detail.birth_date || "—"}<br />
                     性别：{displayLabel("gender", detail.gender)}<br />
                     专业：{detail.major || "—"}<br />
+                    班级：{detail.class_name || "—"}<br />
+                    学号：{detail.student_id || "—"}<br />
+                    当前负责人：{detail.current_manager_nickname ? `${detail.current_manager_nickname}（${detail.current_manager_public_id || "—"}）` : "未分配"}<br />
+                    历史负责人：{detail.manager_history?.length ? detail.manager_history.map((item) => `${item.manager_nickname || "—"}（${item.manager_public_id || "—"}）`).join(" → ") : "无"}<br />
                     审核状态：{displayLabel("profile_review_status", detail.profile_review_status || "incomplete")}
                     {detail.profile_review_note ? <><br />审核意见：{detail.profile_review_note}</> : null}
                   </p>
@@ -730,8 +738,9 @@ export function AdminUsersPage() {
               )}
 
               <div className="user-detail-actions">
-                <button className="primary" type="button" disabled={busy || !detail.full_name} onClick={() => submitProfileReview(detail, "approved")}>资料通过</button>
-                <button className="secondary" type="button" disabled={busy || !detail.full_name} onClick={() => submitProfileReview(detail, "rejected")}>退回资料</button>
+                <button className="secondary" type="button" disabled={busy} onClick={() => setProfileEdit({ ...detail })}>修正资料</button>
+                <button className="primary" type="button" disabled={busy || !detail.full_name || !detail.class_name || !detail.student_id} onClick={() => submitProfileReview(detail, "approved")}>资料通过</button>
+                <button className="secondary" type="button" disabled={busy || !detail.full_name || !detail.class_name || !detail.student_id} onClick={() => submitProfileReview(detail, "rejected")}>退回资料</button>
                 <button
                   className="secondary"
                   type="button"
@@ -770,6 +779,26 @@ export function AdminUsersPage() {
         </ModalOverlay>
       ) : null}
 
+      {profileEdit ? (
+        <ModalOverlay onClose={() => setProfileEdit(null)}>
+          <section className="profile-modal" role="dialog" onClick={(event) => event.stopPropagation()}>
+            <header className="profile-modal-head">
+              <div><b>修正参与者资料</b><small>{profileEdit.nickname} · {profileEdit.public_id}</small></div>
+              <button type="button" onClick={() => setProfileEdit(null)} aria-label="关闭">×</button>
+            </header>
+            <div className="profile-modal-body cms-form">
+              <label className="field">姓名<input value={profileEdit.full_name || ""} onChange={(event) => setProfileEdit({ ...profileEdit, full_name: event.target.value })} /></label>
+              <label className="field">出生日期<input type="date" value={profileEdit.birth_date || ""} onChange={(event) => setProfileEdit({ ...profileEdit, birth_date: event.target.value })} /></label>
+              <label className="field">性别<select value={profileEdit.gender || ""} onChange={(event) => setProfileEdit({ ...profileEdit, gender: event.target.value })}><option value="">请选择</option><option value="female">女</option><option value="male">男</option><option value="non_binary">非二元/其他</option><option value="prefer_not_to_say">不愿透露</option></select></label>
+              <label className="field">专业<input value={profileEdit.major || ""} onChange={(event) => setProfileEdit({ ...profileEdit, major: event.target.value })} /></label>
+              <label className="field">班级<input value={profileEdit.class_name || ""} onChange={(event) => setProfileEdit({ ...profileEdit, class_name: event.target.value })} /></label>
+              <label className="field">学号<input value={profileEdit.student_id || ""} maxLength={10} onChange={(event) => setProfileEdit({ ...profileEdit, student_id: event.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
+              <div className="cms-form-actions"><button className="secondary" type="button" onClick={() => setProfileEdit(null)}>取消</button><button className="primary" type="button" disabled={busy} onClick={saveProfileEdit}>{busy ? "保存中…" : "保存修正"}</button></div>
+            </div>
+          </section>
+        </ModalOverlay>
+      ) : null}
+
       {qualityReview && qualityReviewUser && (
         <ModalOverlay onClose={() => setQualityReview(null)}>
           <section className="profile-modal" role="dialog" onClick={(e) => e.stopPropagation()}>
@@ -804,21 +833,23 @@ export function AdminUsersPage() {
               <div className="personality-scores">
                 <article className="score-card">
                   <div className="score-title">
-                    <b>注意力题原始选择</b>
+                    <b>注意力检查</b>
                   </div>
-                  <p>{JSON.stringify(qualityReview.attention_answers)}</p>
+                  <p>已记录 {Object.keys(qualityReview.attention_answers).length} 项</p>
                 </article>
                 <article className="score-card">
                   <div className="score-title">
                     <b>自报认真程度</b>
                   </div>
-                  <p>{JSON.stringify(qualityReview.diligence_answers)}</p>
+                  <p>已记录 {Object.keys(qualityReview.diligence_answers).length} 项</p>
                 </article>
                 <article className="score-card">
                   <div className="score-title">
                     <b>各组作答时间（秒）</b>
                   </div>
-                  <p>{JSON.stringify(qualityReview.page_timings_seconds)}</p>
+                  <p>
+                    共 {Object.values(qualityReview.page_timings_seconds).reduce((sum, seconds) => sum + seconds, 0).toFixed(1)} 秒
+                  </p>
                 </article>
               </div>
               <details className="review-details" open>
@@ -830,10 +861,10 @@ export function AdminUsersPage() {
                 </div>
               </details>
               <details className="review-details">
-                <summary>查看页面切换与点击时间线（{qualityReview.audit_events.length} 条）</summary>
+                <summary>查看作答过程（{qualityReview.audit_events.length} 条）</summary>
                 <div className="audit-event-list">
                   {qualityReview.audit_events.map((event, index) => (
-                    <div key={`${event.type}-${index}`}><b>{String(event.type)}</b><span>第 {event.page} 组</span><small>{Math.round(Number(event.elapsed_ms) / 1000)} 秒</small></div>
+                    <div key={`${event.type}-${index}`}><b>第 {event.page} 组</b><span>作答过程</span><small>{Math.round(Number(event.elapsed_ms) / 1000)} 秒</small></div>
                   ))}
                 </div>
               </details>

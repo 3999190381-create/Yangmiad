@@ -82,9 +82,6 @@ toast(`已设为「${displayLabel("content_status", status)}」`);
     <section className={embedded ? "card" : "card"} style={embedded ? { marginTop: 18 } : { marginTop: 18 }}>
       <div className="tablehead">
         <h3>参与端页面文案</h3>
-        <span style={{ fontSize: 12, color: "#999" }}>
-          控制顶栏标题、副标题与显示状态；隐藏或草稿对普通参与者不可见
-        </span>
       </div>
       <div className="manage-list">
         {loading ? (
@@ -180,15 +177,6 @@ toast(`已设为「${displayLabel("content_status", status)}」`);
 
   return (
     <div className="page">
-      <section className="hero card">
-        <div>
-          <div className="eyebrow">页面设置</div>
-          <h2 className="shell-title-dup">页面管理</h2>
-          <p>
-            控制参与端页面的顶栏标题、副标题与发布状态。隐藏或草稿页面对普通参与者不可见。
-          </p>
-        </div>
-      </section>
       {list}
       {modal}
     </div>

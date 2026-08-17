@@ -8,6 +8,8 @@
     "birth_date": "出生日期",
     "gender": "性别",
     "major": "专业",
+    "class_name": "班级",
+    "student_id": "学号",
     "current_password": "当前密码",
     "new_password": "新密码"
   },

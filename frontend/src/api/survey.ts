@@ -35,6 +35,13 @@ export type MyResponse = {
 export function getBfi() {
   return api<SurveyInstrument>("/api/v1/surveys/bfi-44");
 }
+
+export function confirmSurveyStart(phrase: string) {
+  return api<{ ok: boolean; confirmed_at: string }>("/api/v1/surveys/bfi-44/confirm-start", {
+    method: "POST",
+    json: { phrase },
+  });
+}
 export function getMyResponse() {
   return api<MyResponse>("/api/v1/surveys/bfi-44/my-response");
 }

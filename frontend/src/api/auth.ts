@@ -14,8 +14,12 @@ export type User = {
   age?: number | null;
   gender?: string | null;
   major?: string | null;
+  class_name?: string | null;
+  student_id?: string | null;
   profile_review_status?: "incomplete" | "pending" | "approved" | "rejected";
   profile_review_note?: string | null;
+  survey_consent_confirmed?: boolean;
+  survey_consent_confirmed_at?: string | null;
 };
 
 export type TokenResponse = {
@@ -53,6 +57,8 @@ export function updateProfile(body: {
   birth_date: string;
   gender: string;
   major: string;
+  class_name: string;
+  student_id: string;
 }) {
   return api<User>("/api/v1/auth/profile", { method: "PUT", json: body });
 }

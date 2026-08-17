@@ -102,6 +102,10 @@ export async function api<T>(
     } catch {
       /* ignore */
     }
+    if (res.status === 401 && token) {
+      setToken(null);
+      window.dispatchEvent(new CustomEvent("ym:auth-expired", { detail }));
+    }
     throw new ApiError(res.status, detail);
   }
 

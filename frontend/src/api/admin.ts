@@ -10,7 +10,7 @@ export type LeaderboardEntry = {
 };
 
 export function getLeaderboard(period: "all" | "weekly" = "weekly") {
-  return api<{ period: string; items: LeaderboardEntry[] }>(
+  return api<{ period: string; unlocked: boolean; items: LeaderboardEntry[] }>(
     `/api/v1/leaderboard?period=${period}`,
   );
 }
@@ -48,8 +48,19 @@ export type AdminUser = {
   age: number | null;
   gender: string | null;
   major: string | null;
+  class_name: string | null;
+  student_id: string | null;
   profile_review_status: string;
   profile_review_note: string | null;
+  current_manager_id: number | null;
+  current_manager_public_id: string | null;
+  current_manager_nickname: string | null;
+  manager_history: Array<{
+    manager_id?: number;
+    manager_public_id?: string;
+    manager_nickname?: string;
+    transferred_at?: string;
+  }>;
   created_at: string | null;
   survey_started_at: string | null;
   survey_submitted_at: string | null;
@@ -308,10 +319,10 @@ export function getAdminPersonality(userId: number) {
   return api<AdminPersonality>(`/api/v1/admin/users/${userId}/personality`);
 }
 
-export function setUserStatus(userId: number, status: "active" | "disabled") {
+export function setUserStatus(userId: number, status: "active" | "disabled", transferToId?: number) {
   return api<{ ok: boolean }>(`/api/v1/admin/users/${userId}/status`, {
     method: "PATCH",
-    json: { status },
+    json: { status, transfer_to_id: transferToId ?? null },
   });
 }
 
@@ -319,6 +330,23 @@ export function reviewUserProfile(userId: number, status: "approved" | "rejected
   return api<{ ok: boolean; status: string }>(`/api/v1/admin/users/${userId}/profile-review`, {
     method: "PATCH",
     json: { status, note },
+  });
+}
+
+export function updateUserProfile(
+  userId: number,
+  body: {
+    full_name: string;
+    birth_date: string;
+    gender: string;
+    major: string;
+    class_name: string;
+    student_id: string;
+  },
+) {
+  return api<AdminUser>(`/api/v1/admin/users/${userId}/profile`, {
+    method: "PATCH",
+    json: body,
   });
 }
 

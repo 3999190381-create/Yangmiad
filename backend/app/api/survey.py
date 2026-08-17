@@ -27,7 +27,9 @@ from app.schemas.survey import (
     SurveyInstrumentOut,
     SurveyItemOut,
     QualityCheckOut,
+    SurveyStartConfirmationRequest,
 )
+from app.core.roles import ROLE_PARTICIPANT
 from app.services.bfi_scoring import (
     ATTENTION_CHECKS,
     build_summary_label,
@@ -37,6 +39,33 @@ from app.services.bfi_scoring import (
 from app.services.experiment_progress import personality_feedback_unlocked
 
 router = APIRouter(prefix="/api/v1/surveys", tags=["surveys"])
+
+SURVEY_START_CONFIRMATION = "我已确认个人信息无误，并自愿开始正式问卷"
+
+
+def require_survey_access(user: User, *, require_confirmation: bool = True) -> None:
+    if user.role != ROLE_PARTICIPANT:
+        raise HTTPException(status_code=403, detail="正式问卷仅向参与者开放")
+    if user.profile_review_status != "approved":
+        raise HTTPException(status_code=403, detail="个人资料审核通过后才能开始正式问卷")
+    if require_confirmation and user.survey_consent_confirmed_at is None:
+        raise HTTPException(status_code=403, detail="请先阅读提示并确认开始正式问卷")
+
+
+@router.post("/bfi-44/confirm-start")
+def confirm_survey_start(
+    body: SurveyStartConfirmationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    require_survey_access(current_user, require_confirmation=False)
+    if body.phrase.strip() != SURVEY_START_CONFIRMATION:
+        raise HTTPException(status_code=400, detail="确认文字不正确，请完整输入或粘贴指定内容")
+    if current_user.survey_consent_confirmed_at is None:
+        current_user.survey_consent_phrase = SURVEY_START_CONFIRMATION
+        current_user.survey_consent_confirmed_at = datetime.now(UTC)
+        db.commit()
+    return {"ok": True, "confirmed_at": current_user.survey_consent_confirmed_at}
 
 
 def _elapsed_seconds(started_at: datetime | None) -> float | None:
@@ -130,9 +159,10 @@ def _answers_map(response: SurveyResponse | None) -> dict[int, int]:
 @router.get("/bfi-44", response_model=SurveyInstrumentOut)
 def get_bfi44(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     """拉取 BFI-44 题目（需登录）。"""
+    require_survey_access(current_user)
     instrument = _get_instrument(db)
     items = sorted(instrument.items, key=lambda x: x.sort_order)
     return SurveyInstrumentOut(
@@ -156,6 +186,7 @@ def my_response(
     current_user: User = Depends(get_current_user),
 ):
     """查看我的问卷进度或已提交结果。"""
+    require_survey_access(current_user)
     instrument = _get_instrument(db)
     # 优先已提交结果，避免并发草稿盖住已提交记录
     response = (
@@ -215,6 +246,7 @@ def save_answers(
     current_user: User = Depends(get_current_user),
 ):
     """保存/更新部分或全部答案（草稿）。"""
+    require_survey_access(current_user)
     instrument = _get_instrument(db)
     draft = _get_or_create_draft(db, current_user, instrument)
 
@@ -258,6 +290,7 @@ def submit(
     current_user: User = Depends(get_current_user),
 ):
     """正式提交：必须 44 题齐全 → 质量检查 → 计分 → 解锁博弈。"""
+    require_survey_access(current_user)
     instrument = _get_instrument(db)
 
     already = (
@@ -411,6 +444,7 @@ def retake(
     current_user: User = Depends(get_current_user),
 ):
     """正式答卷必须保留，避免获知质量结果后反复作答造成选择偏差。"""
+    require_survey_access(current_user)
     instrument = _get_instrument(db)
     response = (
         db.query(SurveyResponse)

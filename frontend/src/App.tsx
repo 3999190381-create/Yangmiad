@@ -246,9 +246,9 @@ export default function App() {
       demoMode={demoMode}
       onToggleDemo={staff || isSudoUser ? toggleDemo : undefined}
       onResetDemo={demoMode ? onResetDemo : undefined}
-      sudoViewAs={isSudoUser ? viewAs : undefined}
-      onSudoViewChange={isSudoUser ? onSudoViewChange : undefined}
-      onSudoResetProgress={isSudoUser ? onSudoResetProgress : undefined}
+      sudoViewAs={import.meta.env.DEV && isSudoUser ? viewAs : undefined}
+      onSudoViewChange={import.meta.env.DEV && isSudoUser ? onSudoViewChange : undefined}
+      onSudoResetProgress={import.meta.env.DEV && isSudoUser ? onSudoResetProgress : undefined}
       sudoResetBusy={sudoResetBusy}
       effectiveRole={effectiveRole}
     >

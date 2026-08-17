@@ -6,7 +6,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_participant
 from app.core.database import get_db
 from app.data.bfi44_seed import INSTRUMENT_CODE
 from app.data.stag_hunt_seed import ROUNDS_PER_SCENE, STAG_HUNT_CODE
@@ -139,7 +139,7 @@ def _session_out(db: Session, session: GameSession, user: User) -> SessionOut:
 @router.get("/experiments/stag-hunt/scenes", response_model=StagHuntProgressOut)
 def list_stag_scenes(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """场景列表 + 个人完成进度。"""
     experiment = _get_stag_experiment(db)
@@ -246,7 +246,7 @@ def _comprehension_out(db: Session, user_id: int, experiment_id: int) -> Compreh
 )
 def get_stag_comprehension(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """获取真人匹配前的规则理解检查。"""
     _require_survey(db, current_user)
@@ -262,7 +262,7 @@ def get_stag_comprehension(
 def check_stag_comprehension(
     body: ComprehensionSubmitRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """全部答对后记录通过；答错可复习规则并再次检查。"""
     _require_survey(db, current_user)
@@ -283,7 +283,7 @@ def check_stag_comprehension(
 def start_session(
     scene_key: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """开始一局猎鹿博弈（机器人对手）。"""
     _require_survey(db, current_user)
@@ -338,7 +338,7 @@ def start_session(
 def get_session(
     session_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     session = (
         db.query(GameSession)
@@ -356,7 +356,7 @@ def play_round(
     session_id: int,
     body: PlayRoundRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """提交本轮选择；对方由服务端生成，分数由服务端计算。"""
     session = (
@@ -423,7 +423,7 @@ def play_round(
 def abandon_session(
     session_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     session = (
         db.query(GameSession)

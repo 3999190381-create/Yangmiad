@@ -15,9 +15,9 @@ class InviteCode(Base):
     used_count: Mapped[int] = mapped_column(Integer, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     note: Mapped[str] = mapped_column(String(255), default="")
-    # sub_admin=注册后成为子管；participant=注册后成为员工
+    # sub_admin=注册后成为子管；participant=注册后成为参与者
     kind: Mapped[str] = mapped_column(String(32), default="participant")
-    # 员工邀请码归属哪个子管（由其转发）；子管邀请码通常为空
+    # 参与者邀请码归属哪个子管（由其转发）；子管邀请码通常为空
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     # sudo 发出的邀请码为调试码；用该码注册的用户也会打 is_debug

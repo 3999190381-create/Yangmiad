@@ -11,6 +11,7 @@ import { useSiteContent } from "../hooks/useSite";
 import { dimensionsFromScores } from "../lib/personalityMeta";
 
 const PAGE_SIZE = 11;
+const START_CONFIRMATION = "我已确认个人信息无误，并自愿开始正式问卷";
 
 function focusQuestion(itemNo: number, flash = true) {
   const el = document.querySelector(`[data-item-no="${itemNo}"]`);
@@ -26,7 +27,7 @@ function focusQuestion(itemNo: number, flash = true) {
 
 export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; onGoProfile?: () => void }) {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const { demoMode, getMyResponse, saveAnswers, submitSurvey } = useDemo();
   const { byKey: content } = useSiteContent();
   const [introDone, setIntroDone] = useState(false);
@@ -38,6 +39,8 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
   const [qpage, setQpage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmationText, setConfirmationText] = useState("");
+  const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "pending" | "saving" | "error">("saved");
   /** 翻页后定位到某题；null 表示不处理 */
   const pendingFocusItem = useRef<number | null>(null);
@@ -76,6 +79,10 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
   }, [introDone, mine?.status]);
 
   useEffect(() => {
+    if (!demoMode && (user?.profile_review_status !== "approved" || !user?.survey_consent_confirmed)) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -101,7 +108,20 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
     return () => {
       cancelled = true;
     };
-  }, [toast, demoMode, getMyResponse]);
+  }, [toast, demoMode, getMyResponse, user?.profile_review_status, user?.survey_consent_confirmed]);
+
+  async function confirmStart() {
+    setConfirmationBusy(true);
+    try {
+      await surveyApi.confirmSurveyStart(confirmationText);
+      await refresh();
+      toast("已确认，正式问卷现已开放");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "确认失败，请稍后重试");
+    } finally {
+      setConfirmationBusy(false);
+    }
+  }
 
   const flushPendingAnswers = useCallback(async (leaving = false): Promise<boolean> => {
     if (saveInFlight.current && !leaving) await saveInFlight.current;
@@ -312,6 +332,36 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
       <div className="page">
         <section className="hero card"><div><div className="eyebrow">实验准入 · 个人资料</div><h2>{submitted ? "资料正在审核中" : "请先完善个人资料"}</h2><p>{submitted ? "子管理员审核通过后即可开始正式人格问卷。" : "正式实验需要姓名、出生日期、性别与专业信息，用于样本分层和资格核验。"}</p></div></section>
         <div className="completion-actions card"><div><small>当前状态</small><b>{submitted ? "待管理员审核" : user?.profile_review_status === "rejected" ? "资料需按审核意见修改" : "资料未完成"}</b></div><button className="primary" type="button" onClick={onGoProfile}>前往个人信息 →</button></div>
+      </div>
+    );
+  }
+
+  if (!demoMode && !user?.survey_consent_confirmed) {
+    const matches = confirmationText.trim() === START_CONFIRMATION;
+    return (
+      <div className="page">
+        <section className="hero card">
+          <div>
+            <div className="eyebrow">正式问卷 · 开始确认</div>
+            <h2>确认后才会开放问卷</h2>
+            <p>请确认个人信息准确，并在安静环境中独立、认真完成作答。正式提交后，问卷和个人资料将锁定，不能自行修改或重做。</p>
+          </div>
+        </section>
+        <section className="card survey-start-confirm" style={{ marginTop: 18, padding: 22 }}>
+          <label className="field">
+            请输入或粘贴下方文字
+            <strong className="survey-confirm-phrase">{START_CONFIRMATION}</strong>
+            <input
+              value={confirmationText}
+              onChange={(event) => setConfirmationText(event.target.value)}
+              placeholder="可使用 Ctrl+C、Ctrl+V 复制粘贴"
+              autoComplete="off"
+            />
+          </label>
+          <button className="primary" type="button" disabled={!matches || confirmationBusy} onClick={confirmStart}>
+            {confirmationBusy ? "确认中…" : "确认并开放正式问卷"}
+          </button>
+        </section>
       </div>
     );
   }

@@ -12,6 +12,7 @@ from app.core.roles import (
     INVITE_KIND_SUB,
     INVITE_KINDS,
     ROLE_SUB,
+    ROLE_PARTICIPANT,
     is_sudo,
     is_super_admin,
 )
@@ -37,6 +38,7 @@ from app.schemas.admin import (
     AdminUsersOut,
     DimensionDetail,
 )
+from app.schemas.auth import ProfileUpdateRequest
 from app.services.rbac_scope import (
     assert_can_manage_participant,
     assert_can_manage_sub_admin,
@@ -139,7 +141,13 @@ def list_users(
     query = participant_query_for_staff(db, admin)
     if q:
         like = f"%{q.strip()}%"
-        query = query.filter((User.nickname.like(like)) | (User.public_id.like(like)) | (User.email.like(like)))
+        query = query.filter(
+            (User.nickname.like(like))
+            | (User.public_id.like(like))
+            | (User.email.like(like))
+            | (User.class_name.like(like))
+            | (User.student_id.like(like))
+        )
     total = query.count()
     pages = max((total + page_size - 1) // page_size, 1)
     safe_page = min(page, pages)
@@ -287,8 +295,14 @@ def _build_admin_user_rows(db: Session, users: list[User]) -> list[AdminUserRow]
                 age=u.age,
                 gender=u.gender,
                 major=u.major,
+                class_name=u.class_name,
+                student_id=u.student_id,
                 profile_review_status=u.profile_review_status or "incomplete",
                 profile_review_note=u.profile_review_note,
+                current_manager_id=u.current_manager_id,
+                current_manager_public_id=(db.get(User, u.current_manager_id).public_id if u.current_manager_id and db.get(User, u.current_manager_id) else None),
+                current_manager_nickname=(db.get(User, u.current_manager_id).nickname if u.current_manager_id and db.get(User, u.current_manager_id) else None),
+                manager_history=list(u.manager_history or []),
                 created_at=u.created_at,
                 survey_started_at=submitted.started_at if submitted else None,
                 survey_submitted_at=submitted.submitted_at if submitted else None,
@@ -299,6 +313,41 @@ def _build_admin_user_rows(db: Session, users: list[User]) -> list[AdminUserRow]
 
 class UserStatusBody(BaseModel):
     status: str = Field(pattern="^(active|disabled)$")
+    transfer_to_id: int | None = None
+
+
+def _transfer_sub_admin_team(db: Session, source: User, target: User, actor: User) -> int:
+    if target.id == source.id or target.role != ROLE_SUB or target.status != "active":
+        raise HTTPException(status_code=400, detail="请选择其他正常启用的子管理员接收团队")
+    moved = 0
+    transferred_at = datetime.now(UTC).isoformat()
+    participants = db.query(User).filter(
+        User.role == ROLE_PARTICIPANT,
+        User.current_manager_id == source.id,
+    ).all()
+    for participant in participants:
+        history = list(participant.manager_history or [])
+        history.append({
+            "manager_id": source.id,
+            "manager_public_id": source.public_id,
+            "manager_nickname": source.nickname,
+            "transferred_at": transferred_at,
+        })
+        participant.manager_history = history
+        participant.current_manager_id = target.id
+        moved += 1
+    db.query(InviteCode).filter(
+        InviteCode.owner_id == source.id,
+        InviteCode.kind == INVITE_KIND_PARTICIPANT,
+    ).update({InviteCode.owner_id: target.id}, synchronize_session=False)
+    _log_event(
+        db,
+        event_type="sub_admin_team_transferred",
+        detail=f"将子管 {source.nickname}（{source.public_id}）的团队转交给 {target.nickname}（{target.public_id}），共 {moved} 名参与者",
+        user_id=source.id,
+        actor_id=actor.id,
+    )
+    return moved
 
 
 @router.patch("/users/{user_id}/status")
@@ -311,11 +360,27 @@ def set_user_status(
     user = db.get(User, user_id)
     if user is not None and user.role == ROLE_SUB:
         assert_can_manage_sub_admin(admin, user)
+        if body.status == "disabled":
+            has_team = db.query(User.id).filter(
+                User.role == ROLE_PARTICIPANT,
+                User.current_manager_id == user.id,
+            ).first()
+            has_invites = db.query(InviteCode.id).filter(
+                InviteCode.owner_id == user.id,
+                InviteCode.kind == INVITE_KIND_PARTICIPANT,
+            ).first()
+            if has_team or has_invites:
+                if body.transfer_to_id is None:
+                    raise HTTPException(status_code=409, detail="该子管仍有参与者或邀请码，请先选择接收团队的子管")
+                target = db.get(User, body.transfer_to_id)
+                if target is None:
+                    raise HTTPException(status_code=404, detail="接收团队的子管理员不存在")
+                _transfer_sub_admin_team(db, user, target, admin)
     else:
         assert_can_manage_participant(db, admin, user)
     user.status = body.status
     status_label = "正常启用" if body.status == "active" else "已禁用"
-    role_label = "子管理员" if user.role == ROLE_SUB else "员工"
+    role_label = "子管理员" if user.role == ROLE_SUB else "参与者"
     _log_event(
         db,
         event_type="admin_status_change",
@@ -325,6 +390,27 @@ def set_user_status(
     )
     db.commit()
     return {"ok": True, "id": user.id, "status": user.status}
+
+
+class TeamTransferBody(BaseModel):
+    target_sub_admin_id: int
+
+
+@router.post("/sub-admins/{sub_admin_id}/transfer")
+def transfer_sub_admin_team(
+    sub_admin_id: int,
+    body: TeamTransferBody,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_super_admin),
+):
+    source = db.get(User, sub_admin_id)
+    assert_can_manage_sub_admin(admin, source)
+    target = db.get(User, body.target_sub_admin_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="接收团队的子管理员不存在")
+    moved = _transfer_sub_admin_team(db, source, target, admin)
+    db.commit()
+    return {"ok": True, "moved_participants": moved}
 
 
 class ProfileReviewBody(BaseModel):
@@ -341,7 +427,7 @@ def review_user_profile(
 ):
     user = db.get(User, user_id)
     assert_can_manage_participant(db, admin, user)
-    if not all([user.full_name, user.birth_date, user.gender, user.major]):
+    if not all([user.full_name, user.birth_date, user.gender, user.major, user.class_name, user.student_id]):
         raise HTTPException(status_code=400, detail="用户个人资料尚未填写完整")
     if body.status == "rejected" and len(body.note.strip()) < 2:
         raise HTTPException(status_code=400, detail="驳回时请填写审核意见")
@@ -358,6 +444,32 @@ def review_user_profile(
     )
     db.commit()
     return {"ok": True, "status": user.profile_review_status}
+
+
+@router.patch("/users/{user_id}/profile", response_model=AdminUserRow)
+def admin_update_user_profile(
+    user_id: int,
+    body: ProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    user = db.get(User, user_id)
+    assert_can_manage_participant(db, admin, user)
+    user.full_name = body.full_name.strip()
+    user.birth_date = body.birth_date
+    user.gender = body.gender
+    user.major = body.major.strip()
+    user.class_name = body.class_name.strip()
+    user.student_id = body.student_id
+    _log_event(
+        db,
+        event_type="admin_profile_updated",
+        detail=f"管理员修正了 {user.nickname}（{user.public_id}）的研究资料",
+        user_id=user.id,
+        actor_id=admin.id,
+    )
+    db.commit()
+    return _build_admin_user_rows(db, [user])[0]
 
 
 class ResetPasswordBody(BaseModel):
@@ -1330,7 +1442,7 @@ def create_invite(
         is_debug=is_sudo(admin),
     )
     db.add(row)
-    kind_label = "子管邀请码" if kind == INVITE_KIND_SUB else "员工邀请码"
+    kind_label = "子管邀请码" if kind == INVITE_KIND_SUB else "参与者邀请码"
     if is_sudo(admin):
         kind_label = f"调试{kind_label}"
     owner_part = ""
@@ -1360,20 +1472,45 @@ def assign_invite(
     if row is None:
         raise HTTPException(status_code=404, detail="邀请码不存在")
     if (row.kind or INVITE_KIND_PARTICIPANT) != INVITE_KIND_PARTICIPANT:
-        raise HTTPException(status_code=400, detail="只有员工邀请码可以分配给子管理员")
+        raise HTTPException(status_code=400, detail="只有参与者邀请码可以分配给子管理员")
 
+    previous_owner_id = row.owner_id
     owner_id = body.owner_id
     if owner_id is not None:
         owner = db.get(User, owner_id)
         if owner is None or owner.role != ROLE_SUB:
             raise HTTPException(status_code=400, detail="只能分配给子管理员")
+    if previous_owner_id and owner_id and previous_owner_id != owner_id:
+        previous_owner = db.get(User, previous_owner_id)
+        transferred_at = datetime.now(UTC).isoformat()
+        participants = db.query(User).filter(
+            User.role == ROLE_PARTICIPANT,
+            User.invited_by_code_id == row.id,
+            User.current_manager_id == previous_owner_id,
+        ).all()
+        for participant in participants:
+            history = list(participant.manager_history or [])
+            history.append({
+                "manager_id": previous_owner_id,
+                "manager_public_id": previous_owner.public_id if previous_owner else None,
+                "manager_nickname": previous_owner.nickname if previous_owner else None,
+                "transferred_at": transferred_at,
+            })
+            participant.manager_history = history
+            participant.current_manager_id = owner_id
+    elif previous_owner_id is None and owner_id is not None:
+        db.query(User).filter(
+            User.role == ROLE_PARTICIPANT,
+            User.invited_by_code_id == row.id,
+            User.current_manager_id.is_(None),
+        ).update({User.current_manager_id: owner_id}, synchronize_session=False)
     row.owner_id = owner_id
     if owner_id is None:
         assign_detail = f"取消了邀请码 {row.code} 的子管归属"
     else:
         owner = db.get(User, owner_id)
         name = owner.nickname if owner else f"用户#{owner_id}"
-        assign_detail = f"将员工邀请码 {row.code} 分配给子管 {name}"
+        assign_detail = f"将参与者邀请码 {row.code} 分配给子管 {name}"
     _log_event(
         db,
         event_type="invite_assigned",
@@ -1438,11 +1575,11 @@ def _humanize_event_detail(event_type: str, detail: str) -> str:
         # YM2026 kind=participant owner=3
         parts = text.split()
         code = parts[0] if parts else text
-        kind = "员工邀请码"
+        kind = "参与者邀请码"
         owner = ""
         for p in parts[1:]:
             if p.startswith("kind="):
-                kind = "子管邀请码" if p.endswith("sub_admin") else "员工邀请码"
+                kind = "子管邀请码" if p.endswith("sub_admin") else "参与者邀请码"
             if p.startswith("owner=") and p != "owner=None":
                 owner = f"，归属用户#{p.split('=', 1)[1]}"
         return f"创建{kind} {code}{owner}"

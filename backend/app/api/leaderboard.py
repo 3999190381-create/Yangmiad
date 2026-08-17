@@ -4,7 +4,7 @@ import time
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_participant
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.admin import LeaderboardEntry, LeaderboardOut
@@ -36,22 +36,22 @@ def _leaderboard_rows(db: Session, period: str) -> list[dict]:
 def leaderboard(
     period: str = Query(default="weekly", pattern="^(all|weekly)$"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_participant),
 ):
     """排行榜：weekly=本周已完成对局；all=历史累计。"""
     rows = _leaderboard_rows(db, period)
-    show_personality = personality_feedback_unlocked(db, current_user.id)
+    unlocked = personality_feedback_unlocked(db, current_user.id)
+    if not unlocked:
+        return LeaderboardOut(period=period, unlocked=False, items=[])
     items = [
         LeaderboardEntry(
             rank=r["rank"],
-            nickname=r["nickname"],
+            nickname=r["public_id"],
             public_id=r["public_id"],
             sessions_count=r["sessions_count"],
-            personality_summary=(
-                r["personality_summary"] if show_personality else "实验结束后显示"
-            ),
+            personality_summary=r["personality_summary"],
             total_score=r["total_score"],
         )
         for r in rows
     ]
-    return LeaderboardOut(period=period, items=items)
+    return LeaderboardOut(period=period, unlocked=True, items=items)

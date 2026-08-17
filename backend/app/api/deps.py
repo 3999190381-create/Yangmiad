@@ -3,7 +3,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.roles import is_staff, is_super_admin
+from app.core.roles import ROLE_PARTICIPANT, is_staff, is_super_admin
 from app.core.security import access_token_matches_password, decode_access_token
 from app.models.user import User
 
@@ -44,11 +44,25 @@ def get_current_user(
 
 
 def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
-    """总管或子管（管理端员工接口）。"""
+    """总管或子管（管理端参与者接口）。"""
     if not is_staff(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="需要管理员权限",
+        )
+    return current_user
+
+
+def get_current_participant(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != ROLE_PARTICIPANT:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="该功能仅向参与者开放",
+        )
+    if current_user.profile_review_status != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="个人资料审核通过后才能进入正式实验",
         )
     return current_user
 

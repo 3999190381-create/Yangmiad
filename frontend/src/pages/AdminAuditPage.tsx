@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { getAccountEvents, type AccountEvent } from "../api/admin";
 import { AdminListStatus } from "../components/AdminListStatus";
+import { Pagination } from "../components/Pagination";
 import { useToast } from "../context/ToastContext";
 import { displayLabel } from "../lib/displayLabels";
 
@@ -9,7 +10,33 @@ import { displayLabel } from "../lib/displayLabels";
 export function AdminAuditPage() {
   const { toast } = useToast();
   const [events, setEvents] = useState<AccountEvent[]>([]);
+  const [page, setPage] = useState(1);
+  const [eventType, setEventType] = useState("all");
+  const [order, setOrder] = useState<"desc" | "asc">("desc");
   const [loading, setLoading] = useState(true);
+  const pageSize = 10;
+  const eventTypes = useMemo(
+    () => [...new Set(events.map((event) => event.event_type))].sort((a, b) =>
+      displayLabel("events", a, "未命名操作").localeCompare(displayLabel("events", b, "未命名操作"), "zh-CN"),
+    ),
+    [events],
+  );
+  const filteredEvents = useMemo(
+    () => events
+      .filter((event) => eventType === "all" || event.event_type === eventType)
+      .sort((a, b) => {
+        const left = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const right = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return order === "desc" ? right - left : left - right;
+      }),
+    [events, eventType, order],
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredEvents.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const pageEvents = useMemo(
+    () => filteredEvents.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredEvents, safePage],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -33,27 +60,42 @@ export function AdminAuditPage() {
 
   return (
     <div className="page">
-      <section className="hero card">
-        <div>
-          <div className="eyebrow">系统</div>
-          <h2 className="shell-title-dup">操作记录</h2>
-          <p>
-            追踪场景配置、开放/暂停/归档、参与者状态、进度重置、权限与公告文案等变更。
-          </p>
-        </div>
-      </section>
-      <div className="settings" style={{ marginTop: 18 }}>
-        <article className="setting card">
-          <i>录</i>
-          <h3>这是什么</h3>
-          <p>邀请码、子管、场景与公告等后台操作会记在这里，方便事后核对，不是登录记录。</p>
-        </article>
-      </div>
-
-      <section className="table card" style={{ marginTop: 18 }}>
+      <section className="table card" style={{ marginTop: 0 }}>
         <div className="tablehead">
-          <h3>操作记录</h3>
-          <span style={{ opacity: 0.65, fontSize: 13 }}>{events.length} 条</span>
+          <div>
+            <h3>操作记录</h3>
+            <span className="user-result-count">{filteredEvents.length} / {events.length} 条</span>
+          </div>
+          <div className="audit-filters">
+            <label>
+              类型
+              <select
+                value={eventType}
+                onChange={(e) => {
+                  setEventType(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">全部操作</option>
+                {eventTypes.map((type) => (
+                  <option key={type} value={type}>{displayLabel("events", type, "未命名操作")}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              时间
+              <select
+                value={order}
+                onChange={(e) => {
+                  setOrder(e.target.value as "desc" | "asc");
+                  setPage(1);
+                }}
+              >
+                <option value="desc">最新在前</option>
+                <option value="asc">最早在前</option>
+              </select>
+            </label>
+          </div>
         </div>
         <div className="row header event-row">
           <span>事件</span>
@@ -61,10 +103,10 @@ export function AdminAuditPage() {
         </div>
         {loading ? (
           <AdminListStatus loading />
-        ) : events.length === 0 ? (
+        ) : filteredEvents.length === 0 ? (
           <AdminListStatus empty emptyText="暂无操作记录" />
         ) : (
-          events.map((ev) => (
+          pageEvents.map((ev) => (
             <div className="row event-row" key={ev.id}>
               <span className="event-copy">
                 <b>{ev.title || displayLabel("events", ev.event_type, "未命名操作")}</b>
@@ -84,6 +126,7 @@ export function AdminAuditPage() {
             </div>
           ))
         )}
+        <Pagination page={safePage} pageCount={pageCount} onChange={setPage} label="操作记录分页" />
       </section>
     </div>
   );
