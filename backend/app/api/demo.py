@@ -15,7 +15,15 @@ from app.data.stag_hunt_seed import ROUNDS_PER_SCENE, STAG_HUNT_CODE
 from app.models.game import Experiment
 from app.models.survey import SurveyInstrument, SurveyItem
 from app.models.user import User
-from app.schemas.survey import AnswerItem, AttentionAnswer, DiligenceAnswer, SaveAnswersRequest
+from app.schemas.survey import (
+    AnswerItem,
+    AttentionAnswer,
+    DiligenceAnswer,
+    QualityCheckOut,
+    SaveAnswersRequest,
+    SurveyInstrumentOut,
+    SurveyItemOut,
+)
 from app.services.bfi_scoring import (
     ATTENTION_CHECKS,
     build_summary_label,
@@ -37,6 +45,38 @@ class DemoSurveySubmitBody(BaseModel):
 
 class DemoPlayRoundBody(BaseModel):
     choice: str = Field(pattern="^(A|B|a|b)$")
+
+
+@router.get("/surveys/bfi-44", response_model=SurveyInstrumentOut)
+def demo_bfi44(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """管理员预览读取题目，不受正式参与者问卷准入条件影响。"""
+    del admin
+    instrument = (
+        db.query(SurveyInstrument)
+        .options(joinedload(SurveyInstrument.items))
+        .filter(SurveyInstrument.code == INSTRUMENT_CODE)
+        .first()
+    )
+    if instrument is None:
+        raise HTTPException(status_code=500, detail="题库未初始化，请重启后端")
+    items = sorted(instrument.items, key=lambda item: item.sort_order)
+    return SurveyInstrumentOut(
+        code=instrument.code,
+        version=instrument.version,
+        title=instrument.title,
+        item_count=instrument.item_count,
+        items=[
+            SurveyItemOut(item_no=item.item_no, stem=item.stem, sort_order=item.sort_order)
+            for item in items
+        ],
+        quality_checks=[
+            QualityCheckOut(check_id=check["check_id"], stem=check["stem"])
+            for check in ATTENTION_CHECKS
+        ],
+    )
 
 
 def _survey_out(store) -> dict[str, Any]:

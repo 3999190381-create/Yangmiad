@@ -36,6 +36,10 @@ export function getBfi() {
   return api<SurveyInstrument>("/api/v1/surveys/bfi-44");
 }
 
+export function getBfiPreview() {
+  return api<SurveyInstrument>("/api/v1/demo/surveys/bfi-44");
+}
+
 export function confirmSurveyStart(phrase: string) {
   return api<{ ok: boolean; confirmed_at: string }>("/api/v1/surveys/bfi-44/confirm-start", {
     method: "POST",

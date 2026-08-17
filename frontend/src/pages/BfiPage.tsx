@@ -87,7 +87,7 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
     (async () => {
       try {
         const [inst, resp] = await Promise.all([
-          surveyApi.getBfi(),
+          demoMode ? surveyApi.getBfiPreview() : surveyApi.getBfi(),
           demoMode ? getMyResponse() : surveyApi.getMyResponse(),
         ]);
         if (cancelled) return;
@@ -354,11 +354,11 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
             <input
               value={confirmationText}
               onChange={(event) => setConfirmationText(event.target.value)}
-              placeholder="可使用 Ctrl+C、Ctrl+V 复制粘贴"
+              placeholder="请输入上方文字"
               autoComplete="off"
             />
           </label>
-          <button className="primary" type="button" disabled={!matches || confirmationBusy} onClick={confirmStart}>
+          <button className="primary survey-confirm-button" type="button" disabled={!matches || confirmationBusy} onClick={confirmStart}>
             {confirmationBusy ? "确认中…" : "确认并开放正式问卷"}
           </button>
         </section>

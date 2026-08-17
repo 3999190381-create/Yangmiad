@@ -947,6 +947,16 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
   font-weight: 700;
   cursor: pointer;
 }
+
+.survey-confirm-button {
+  background: #b42318 !important;
+  border-color: #b42318 !important;
+  color: #fff !important;
+}
+.survey-confirm-button:hover:not(:disabled) {
+  background: #8f1d14 !important;
+  border-color: #8f1d14 !important;
+}
 @media (max-width: 560px) {
   .preview-status span { display: none; }
 }
