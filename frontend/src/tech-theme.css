@@ -1257,6 +1257,287 @@ h6,
   }
 }
 
+/* Participant game flow: keep operational data aligned and readable. */
+.game-scenes-page,
+.game-round-page {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.game-scenes-page .backbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  margin: 0 0 18px;
+  border: 1px solid var(--tech-line);
+}
+
+.game-scenes-page .section-head {
+  margin: 0 0 18px;
+}
+
+.game-scenes-page .section-head h2 {
+  margin: 8px 0 6px;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.25;
+}
+
+.game-scenes-page .section-head p {
+  max-width: 760px;
+  margin: 0;
+  line-height: 1.75;
+}
+
+.game-progress-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  min-height: 0;
+  padding: 18px 22px;
+  margin: 0 0 18px;
+  border-left-width: 4px;
+}
+
+.game-progress-card > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.game-progress-card span,
+.game-progress-card b,
+.game-progress-card small {
+  display: block;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.game-progress-card b {
+  color: var(--tech-ink);
+  font-size: 17px;
+}
+
+.game-progress-card small {
+  color: var(--tech-muted);
+}
+
+.game-progress-card > strong {
+  display: grid;
+  place-items: center;
+  min-width: 62px;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid #b9c9ea;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 20px;
+}
+
+.game-scenes-page .scene-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+
+.game-scenes-page .scenario-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 310px;
+  padding: 24px 26px;
+}
+
+.game-scenes-page .scenario-card::after {
+  top: 10px;
+  right: 18px;
+  font-size: 64px;
+}
+
+.game-scenes-page .scenario-card h3 {
+  margin: 16px 0 8px;
+  font-size: 24px;
+}
+
+.game-scenes-page .scenario-card p {
+  min-height: 0;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.game-scenes-page .scenario-meta {
+  margin: auto 0 16px;
+  padding-top: 22px;
+}
+
+.game-scenes-page .scenario-card > .primary {
+  min-height: 46px;
+}
+
+.game-round-page .round-card {
+  padding: 26px 28px;
+}
+
+.game-history-card {
+  padding: 0;
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.game-history-card .history-title {
+  padding: 17px 20px;
+  border-bottom: 1px solid var(--tech-line);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.game-history-card .history-row {
+  display: grid;
+  grid-template-columns: 72px repeat(4, minmax(90px, 1fr));
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 9px 20px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.game-history-card .history-row:last-child {
+  border-bottom: 0;
+}
+
+.game-history-card .history-row.head {
+  min-height: 36px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  background: #f5f7fb;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.game-history-card .history-row b {
+  color: var(--tech-blue-deep);
+}
+
+.game-result-card {
+  max-width: 900px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 28px 32px;
+}
+
+.game-result-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.game-result-head .trophy {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 22px;
+}
+
+.game-result-head h2 {
+  margin: 7px 0 3px;
+  font-size: 28px;
+}
+
+.game-result-head p {
+  margin: 0;
+  color: var(--tech-muted);
+}
+
+.game-result-scores {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  margin: 24px 0 18px;
+  padding: 20px;
+  border-radius: 14px;
+  background: #f5f7fb;
+  text-align: center;
+}
+
+.game-result-scores span,
+.game-result-scores strong {
+  display: block;
+}
+
+.game-result-scores span {
+  color: var(--tech-muted);
+  font-size: 12px;
+}
+
+.game-result-scores strong {
+  margin-top: 4px;
+  color: var(--tech-ink);
+  font-size: 34px;
+}
+
+.game-result-scores i {
+  color: var(--tech-muted);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.game-result-note {
+  padding: 13px 15px;
+  border-left: 3px solid var(--tech-cyan);
+  border-radius: 0 10px 10px 0;
+  background: var(--tech-cyan-pale);
+  color: #315f68;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.finish-actions {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .game-scenes-page .scene-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .game-scenes-page .scenario-card {
+    min-height: 0;
+  }
+
+  .game-progress-card {
+    grid-template-columns: 1fr;
+  }
+
+  .game-progress-card > strong {
+    justify-self: start;
+  }
+
+  .game-history-card {
+    overflow-x: auto;
+  }
+
+  .game-history-card .history-row {
+    min-width: 590px;
+  }
+
+  .game-result-card {
+    padding: 22px 20px;
+  }
+
+  .game-result-scores {
+    gap: 12px;
+    padding: 16px 10px;
+  }
+}
+
 @media (max-width: 420px) {
   .auth-card {
     padding: 24px 18px 22px;

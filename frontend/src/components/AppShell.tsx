@@ -369,7 +369,7 @@ export function AppShell({
               </span>
             </div>
             <small id="profile-id">
-              {staff ? user?.email : `ID · ${user?.public_id}`}
+              {user?.public_id || "编号加载中…"}
             </small>
           </div>
           <button onClick={logout} title="切换账号" aria-label="切换账号">

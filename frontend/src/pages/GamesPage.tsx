@@ -706,7 +706,7 @@ export function GamesPage() {
       !progress.active_match_id &&
       !progress.all_done;
     return (
-      <div className="page page-soft-in">
+      <div className="page page-soft-in game-scenes-page">
         <button className="backbtn" type="button" onClick={() => setStage("lobby")}>
           ← 返回博弈大厅
         </button>
@@ -721,7 +721,7 @@ export function GamesPage() {
             </p>
           </div>
         </div>
-        <div className={`completion-banner card ${progress.all_done ? "complete" : ""}`}>
+        <div className={`completion-banner card game-progress-card ${progress.all_done ? "complete" : ""}`}>
           <div>
             <span>{progress.all_done ? "实验已完成" : "必做进度"}</span>
             <b>
@@ -875,21 +875,31 @@ export function GamesPage() {
     if (pvp.status === "finished") {
       return (
         <div className="page page-soft-in">
-          <section className="finish card">
-            <div className="trophy">✦</div>
-            <div className="eyebrow" style={{ justifyContent: "center", marginTop: 20 }}>
-              {demoMode ? "演示对局结束" : "真人匹配对局结束"}
+          <section className="finish card game-result-card">
+            <div className="game-result-head">
+              <div className="trophy">✦</div>
+              <div>
+                <div className="eyebrow">{demoMode ? "演示对局结束" : "真人匹配对局结束"}</div>
+                <h2>{scene.title}</h2>
+                <p>对手：{pvp.opponent_nickname || "对手"}</p>
+              </div>
             </div>
-            <h2>
-              {scene.title} · vs {pvp.opponent_nickname || "对手"}
-            </h2>
-            <div className="finish-score">{pvp.my_score} 分</div>
-            <p>对方得分：{pvp.opponent_score}</p>
-            <p>
+            <div className="game-result-scores">
+              <div>
+                <span>你的得分</span>
+                <strong>{pvp.my_score}</strong>
+              </div>
+              <i>VS</i>
+              <div>
+                <span>对方得分</span>
+                <strong>{pvp.opponent_score}</strong>
+              </div>
+            </div>
+            <div className="game-result-note">
               {demoMode
-                ? "本局仅为演示，结果未写入正式实验数据。可返回场景列表继续重玩。"
-                : "你已与同一位对手完成全部两个场景。本次正式实验机会已经使用，不能再次匹配或更换对手重做。"}
-            </p>
+                ? "本局仅为演示，结果不会写入正式实验数据。你可以返回场景列表继续检查其他场景。"
+                : "你已与同一位对手完成全部场景。本次正式实验资格已使用，不能重新匹配或更换对手。"}
+            </div>
           </section>
 
           <section className="finish-personality card">
@@ -933,7 +943,7 @@ export function GamesPage() {
     const ringDeg = Math.max(0, Math.min(360, (secondsLeft / timeoutSec) * 360));
 
     return (
-      <div className="page">
+      <div className="page game-round-page">
         <section className={`round-card card ${urgent ? "round-urgent" : ""}`}>
           <div className="roundtop">
             <div>
@@ -1056,7 +1066,7 @@ export function GamesPage() {
           )}
         </section>
         {history.length > 0 && (
-          <section className="history-card card">
+          <section className="history-card card game-history-card">
             <div className="history-title">之前轮次</div>
             <div className="history-row head">
               <span>轮次</span>
