@@ -41,6 +41,12 @@ npm-debug.log*
 
 # Local archives
 *.zip
+*.dump
+*.dump.age
+*.dump.age.sha256
+*.agekey
+backups/
+.ossutilconfig
 
 # Local work directories
 work/
