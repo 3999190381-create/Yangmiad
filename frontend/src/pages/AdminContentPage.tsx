@@ -47,8 +47,8 @@ export function AdminContentPage() {
   const [annForm, setAnnForm] = useState(emptyAnnForm);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [appVersion, setAppVersion] = useState("v0.4.1");
-  const [versionDraft, setVersionDraft] = useState("v0.4.1");
+  const [appVersion, setAppVersion] = useState("");
+  const [versionDraft, setVersionDraft] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
 
   function insertMarkdown(before: string, after = "", placeholder = "") {
@@ -77,7 +77,7 @@ export function AdminContentPage() {
       const [b, anns, ver] = await Promise.all([
         getAdminContentBlocks(),
         getAdminAnnouncements(),
-        getAdminAppVersion().catch(() => ({ version: "v0.4.1" })),
+        getAdminAppVersion().catch(() => ({ version: "" })),
       ]);
       setBlocks(b);
       setAnnouncements(anns);
@@ -415,7 +415,7 @@ export function AdminContentPage() {
         <div className="tablehead">
           <div>
             <h3>平台显示版本号</h3>
-            <small>当前：{appVersion} · 会出现在登录页等位置</small>
+            <small>当前：{appVersion || "加载中…"} · 会出现在登录页等位置</small>
           </div>
         </div>
         <div className="version-editor-row">

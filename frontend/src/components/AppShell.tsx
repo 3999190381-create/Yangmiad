@@ -167,7 +167,7 @@ export function AppShell({
   const staff = isStaff(role);
   const showParticipantUi = !staff || demoMode;
   const { byKey, pages } = useSitePages();
-  const [appVersion, setAppVersion] = useState("v0.4.1");
+  const [appVersion, setAppVersion] = useState("");
   const [sudoFlash, setSudoFlash] = useState(false);
   const sudoFlashReady = useRef(false);
 
@@ -365,7 +365,7 @@ export function AppShell({
             <div className="profile-name-row">
               <b id="profile-name">{user?.nickname}</b>
               <span className="profile-version" title="平台版本">
-                {appVersion}
+                {appVersion || "加载中…"}
               </span>
             </div>
             <small id="profile-id">

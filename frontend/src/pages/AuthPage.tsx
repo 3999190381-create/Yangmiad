@@ -24,7 +24,7 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [flipping, setFlipping] = useState(false);
-  const [appVersion, setAppVersion] = useState("v0.4.1");
+  const [appVersion, setAppVersion] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +121,7 @@ export function AuthPage() {
           </p>
         </div>
         <div className="copyright auth-reveal" style={{ ["--d" as string]: "1180ms" }}>
-          © 2026 YangMind Lab · {appVersion}
+          © 2026 YangMind Lab · {appVersion || "加载中…"}
         </div>
       </div>
       <div className="auth-panel">
