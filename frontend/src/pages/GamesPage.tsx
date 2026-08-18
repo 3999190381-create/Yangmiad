@@ -61,9 +61,11 @@ export function GamesPage() {
   const { toast } = useToast();
   const {
     demoMode,
+    skipSurvey: demoSkipSurvey,
     getScenes: demoGetScenes,
     startBotSession,
     playRound: demoPlayRound,
+    skipSession: demoSkipSession,
     getMyResponse: demoGetMyResponse,
   } = useDemo();
   const { byKey: content } = useSiteContent();
@@ -311,6 +313,22 @@ export function GamesPage() {
     setStage("scenes");
   }
 
+  async function skipDemoToScenes() {
+    if (!demoMode || busy) return;
+    setBusy(true);
+    try {
+      await demoSkipSurvey();
+      const nextProgress = await demoGetScenes();
+      setProgress(nextProgress);
+      setStage("scenes");
+      toast("已生成模拟问卷数据，直接进入场景预览");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "跳过前置流程失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkComprehension() {
     if (!comprehension) {
       toast("理解检查题目尚未加载完成，请稍后重试");
@@ -434,6 +452,22 @@ export function GamesPage() {
     }
   }
 
+  async function skipDemoRounds() {
+    if (!demoMode || !pvp || busy) return;
+    setBusy(true);
+    try {
+      const next = await demoSkipSession(pvp.id);
+      setPvp(next);
+      bindScene(next);
+      await reload();
+      toast("已使用模拟选择完成剩余轮次");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "跳过剩余轮次失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function cancelMatching() {
     try {
       const res = await gamesApi.cancelPvpQueue();
@@ -492,6 +526,11 @@ export function GamesPage() {
                       : "当前无法开始新对局。"}
               </small>
             </div>
+            {demoMode && !progress?.survey_done ? (
+              <button className="secondary demo-skip-button" type="button" disabled={busy} onClick={skipDemoToScenes}>
+                {busy ? "生成中…" : "跳过问卷，查看场景"}
+              </button>
+            ) : null}
           </div>
         )}
         <div className="section-head">
@@ -929,6 +968,15 @@ export function GamesPage() {
               </div>
             )}
           </div>
+
+          {demoMode ? (
+            <div className="demo-round-skip">
+              <span>预览工具：自动生成本局剩余选择并进入结算页。</span>
+              <button className="secondary" type="button" disabled={busy} onClick={skipDemoRounds}>
+                {busy ? "处理中…" : "跳过剩余轮次"}
+              </button>
+            </div>
+          ) : null}
 
           <div
             className="roundbar"

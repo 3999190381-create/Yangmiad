@@ -28,7 +28,7 @@ function focusQuestion(itemNo: number, flash = true) {
 export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; onGoProfile?: () => void }) {
   const { toast } = useToast();
   const { user, refresh } = useAuth();
-  const { demoMode, getMyResponse, saveAnswers, submitSurvey } = useDemo();
+  const { demoMode, getMyResponse, skipSurvey, saveAnswers, submitSurvey } = useDemo();
   const { byKey: content } = useSiteContent();
   const [introDone, setIntroDone] = useState(false);
   const [instrument, setInstrument] = useState<SurveyInstrument | null>(null);
@@ -336,6 +336,33 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
     );
   }
 
+  async function skipDemoQuestionnaire() {
+    if (!demoMode || busy) return;
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    pendingAnswers.current = {};
+    setBusy(true);
+    try {
+      const response = await skipSurvey();
+      const generated: Record<number, number> = {};
+      Object.entries(response.answers).forEach(([itemNo, value]) => {
+        generated[Number(itemNo)] = value;
+      });
+      setAnswers(generated);
+      setMine(response);
+      setIntroDone(true);
+      setSaveState("saved");
+      toast("已生成模拟问卷数据，正在进入博弈预览");
+      onGoGames?.();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "跳过问卷失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!demoMode && !user?.survey_consent_confirmed) {
     const matches = confirmationText.trim() === START_CONFIRMATION;
     return (
@@ -527,9 +554,16 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
             <small>预计用时</small>
             <b>6–8 分钟 · 共 44 题</b>
           </div>
-          <button className="primary" type="button" onClick={() => setIntroDone(true)}>
-            我已知晓，开始作答 →
-          </button>
+          <div className="demo-flow-actions">
+            {demoMode ? (
+              <button className="secondary" type="button" disabled={busy} onClick={skipDemoQuestionnaire}>
+                {busy ? "生成中…" : "跳过问卷，查看博弈"}
+              </button>
+            ) : null}
+            <button className="primary" type="button" onClick={() => setIntroDone(true)}>
+              我已知晓，开始作答 →
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -574,20 +608,27 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
             <div className="eyebrow">BFI-44 · 人格问卷</div>
             <h2>{surveyHero?.title || "请判断以下描述与你的符合程度"}</h2>
           </div>
-          <span className={`bfi-autosave save-${saveState}`} role="status">
-            {saveState === "saving"
-              ? "正在保存…"
-              : saveState === "pending"
-                ? "待保存"
-                : saveState === "error"
-                  ? "保存失败"
-                  : "已自动保存"}
-            {saveState === "error" ? (
-              <button type="button" onClick={() => void flushPendingAnswers()}>
-                重试
+          <div className="bfi-toolbar-actions">
+            {demoMode ? (
+              <button className="secondary demo-skip-button" type="button" disabled={busy} onClick={skipDemoQuestionnaire}>
+                {busy ? "生成中…" : "跳过问卷"}
               </button>
             ) : null}
-          </span>
+            <span className={`bfi-autosave save-${saveState}`} role="status">
+              {saveState === "saving"
+                ? "正在保存…"
+                : saveState === "pending"
+                  ? "待保存"
+                  : saveState === "error"
+                    ? "保存失败"
+                    : "已自动保存"}
+              {saveState === "error" ? (
+                <button type="button" onClick={() => void flushPendingAnswers()}>
+                  重试
+                </button>
+              ) : null}
+            </span>
+          </div>
         </div>
         <div className="bfi-toolbar-meta">
           <span>

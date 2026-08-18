@@ -141,6 +141,45 @@ def demo_my_response(admin: User = Depends(get_current_admin)):
     return _survey_out(get_store(admin.id))
 
 
+@router.post("/surveys/bfi-44/skip")
+def demo_skip_survey(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """生成一份仅存于演示内存的完整模拟答卷，直接解锁后续页面。"""
+    instrument = db.query(SurveyInstrument).filter(SurveyInstrument.code == INSTRUMENT_CODE).first()
+    if instrument is None:
+        raise HTTPException(status_code=500, detail="题库未初始化")
+    items_meta = (
+        db.query(SurveyItem)
+        .filter(SurveyItem.instrument_id == instrument.id)
+        .order_by(SurveyItem.item_no)
+        .all()
+    )
+    if len(items_meta) != 44:
+        raise HTTPException(status_code=500, detail="BFI-44 题库不完整")
+
+    rng = random.Random(random.SystemRandom().randint(1, 2_000_000_000))
+    answers = {item.item_no: rng.randint(2, 4) for item in items_meta}
+    meta = [(item.item_no, item.dimension, item.reverse_scored) for item in items_meta]
+    scores = compute_dimension_scores(answers, meta)
+
+    store = get_store(admin.id)
+    store.survey.answers = answers
+    store.survey.status = "submitted"
+    store.survey.quality_passed = True
+    store.survey.quality_flags = {"demo_skipped": True}
+    store.survey.personality = {
+        "e": scores["E"],
+        "a": scores["A"],
+        "c": scores["C"],
+        "n": scores["N"],
+        "o": scores["O"],
+        "summary_label": build_summary_label(scores),
+    }
+    return _survey_out(store)
+
+
 @router.put("/surveys/bfi-44/answers")
 def demo_save_answers(
     body: SaveAnswersRequest,
@@ -343,4 +382,42 @@ def demo_play_round(
     else:
         session.current_round = round_no + 1
 
+    return _session_as_pvp(session)
+
+
+@router.post("/sessions/{session_id}/skip")
+def demo_skip_session(
+    session_id: int,
+    admin: User = Depends(get_current_admin),
+):
+    """自动完成当前演示对局的剩余轮次，不触碰正式对局数据。"""
+    store = get_store(admin.id)
+    session = store.sessions.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="演示对局不存在")
+    if session.status != "playing":
+        return _session_as_pvp(session)
+
+    while len(session.history) < session.rounds_total:
+        round_no = session.current_round
+        rng = random.Random(session.rng_seed + round_no * 10007)
+        mine = "A" if rng.random() < 0.5 else "B"
+        theirs = demo_bot_choice(rng, bias_rate=0.6)
+        my_pts, their_pts = calc_payoff(mine, theirs)
+        session.history.append(
+            DemoRound(
+                round_no=round_no,
+                my_choice=mine,
+                opponent_choice=theirs,
+                my_points=my_pts,
+                opponent_points=their_pts,
+            )
+        )
+        session.my_score += my_pts
+        session.opponent_score += their_pts
+        session.current_round = round_no + 1
+
+    session.status = "finished"
+    session.current_round = session.rounds_total
+    store.completed_scenes.add(session.scene_key)
     return _session_as_pvp(session)

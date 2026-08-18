@@ -9,6 +9,7 @@ type DemoContextValue = {
   exitDemo: () => void;
   resetDemo: () => Promise<void>;
   getMyResponse: () => Promise<MyResponse>;
+  skipSurvey: () => Promise<MyResponse>;
   saveAnswers: (
     answers: { item_no: number; value: number }[],
     options?: { keepalive?: boolean },
@@ -27,6 +28,7 @@ type DemoContextValue = {
   getScenes: () => Promise<StagProgress>;
   startBotSession: (sceneKey: string) => Promise<PvpMatch>;
   playRound: (sessionId: number, choice: "A" | "B") => Promise<PvpMatch>;
+  skipSession: (sessionId: number) => Promise<PvpMatch>;
 };
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -60,6 +62,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       json: { answers },
       keepalive: options.keepalive,
     });
+  }, []);
+
+  const skipSurvey = useCallback(() => {
+    return api<MyResponse>("/api/v1/demo/surveys/bfi-44/skip", { method: "POST" });
   }, []);
 
   const submitSurvey = useCallback(
@@ -111,6 +117,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const skipSession = useCallback((sessionId: number) => {
+    return api<PvpMatch>(`/api/v1/demo/sessions/${sessionId}/skip`, { method: "POST" });
+  }, []);
+
   const value = useMemo(
     () => ({
       demoMode,
@@ -118,11 +128,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       exitDemo,
       resetDemo,
       getMyResponse,
+      skipSurvey,
       saveAnswers,
       submitSurvey,
       getScenes,
       startBotSession,
       playRound,
+      skipSession,
     }),
     [
       demoMode,
@@ -130,11 +142,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       exitDemo,
       resetDemo,
       getMyResponse,
+      skipSurvey,
       saveAnswers,
       submitSurvey,
       getScenes,
       startBotSession,
       playRound,
+      skipSession,
     ],
   );
 
