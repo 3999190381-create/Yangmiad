@@ -60,7 +60,7 @@ oss_daily="oss://${OSS_BUCKET}/${OSS_PREFIX}/daily/"
 /usr/local/bin/ossutil2 cp "$encrypted" "$oss_daily" --config-file "$OSSUTIL_CONFIG"
 /usr/local/bin/ossutil2 cp "$checksum" "$oss_daily" --config-file "$OSSUTIL_CONFIG"
 
-if [[ "$(date -u +%u)" == "7" ]]; then
+if [[ "$(date +%u)" == "7" ]]; then
   weekly_encrypted="$BACKUP_ROOT/weekly/$(basename "$encrypted")"
   weekly_checksum="${weekly_encrypted}.sha256"
   cp -- "$encrypted" "$weekly_encrypted"

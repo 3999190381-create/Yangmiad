@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify YangMind database backup by restoring a temporary database
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/yangmind/scripts/test_restore_database.sh
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run YangMind database backup every day
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10m
+Unit=yangmind-backup.service
+
+[Install]
+WantedBy=timers.target
