@@ -19,7 +19,7 @@ from app.core.roles import (
 from app.core.security import hash_password
 from app.data.personality_meta import PERSONALITY_META, personality_band
 from app.models.admin_extra import AccountEvent, InviteCode
-from app.models.cms import Announcement, ContentBlock, PageConfig
+from app.models.cms import Announcement, ContentBlock
 from app.models.game import Experiment, ExperimentScene, GameSession
 from app.models.match import PvpMatch
 from app.models.survey import (
@@ -993,27 +993,6 @@ def patch_scene(
     return _scene_out(scene)
 
 
-# ---------- 页面 / 内容管理（CMS） ----------
-
-
-class PageAdminOut(BaseModel):
-    id: int
-    page_key: str
-    title: str
-    subtitle: str
-    status: str
-    audience: str
-    sort_order: int
-    updated_at: datetime | None = None
-
-
-class PagePatch(BaseModel):
-    title: str | None = None
-    subtitle: str | None = None
-    status: str | None = Field(default=None, pattern="^(published|draft|hidden)$")
-    sort_order: int | None = None
-
-
 class ContentAdminOut(BaseModel):
     id: int
     block_key: str
@@ -1027,56 +1006,6 @@ class ContentAdminOut(BaseModel):
 class ContentPatch(BaseModel):
     title: str | None = None
     body: str | None = None
-
-
-@router.get("/pages", response_model=list[PageAdminOut])
-def admin_list_pages(db: Session = Depends(get_db), _: User = Depends(get_current_super_admin)):
-    rows = db.query(PageConfig).order_by(PageConfig.sort_order, PageConfig.id).all()
-    return [
-        PageAdminOut(
-            id=r.id,
-            page_key=r.page_key,
-            title=r.title,
-            subtitle=r.subtitle,
-            status=r.status,
-            audience=r.audience,
-            sort_order=r.sort_order,
-            updated_at=r.updated_at,
-        )
-        for r in rows
-    ]
-
-
-@router.patch("/pages/{page_id}", response_model=PageAdminOut)
-def admin_patch_page(
-    page_id: int,
-    body: PagePatch,
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_super_admin),
-):
-    row = db.get(PageConfig, page_id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="页面不存在")
-    if body.title is not None:
-        row.title = body.title.strip() or row.title
-    if body.subtitle is not None:
-        row.subtitle = body.subtitle
-    if body.status is not None:
-        row.status = body.status
-    if body.sort_order is not None:
-        row.sort_order = body.sort_order
-    db.commit()
-    db.refresh(row)
-    return PageAdminOut(
-        id=row.id,
-        page_key=row.page_key,
-        title=row.title,
-        subtitle=row.subtitle,
-        status=row.status,
-        audience=row.audience,
-        sort_order=row.sort_order,
-        updated_at=row.updated_at,
-    )
 
 
 @router.get("/content-blocks", response_model=list[ContentAdminOut])

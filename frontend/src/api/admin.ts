@@ -420,17 +420,6 @@ export function patchScene(
   });
 }
 
-export type AdminPage = {
-  id: number;
-  page_key: string;
-  title: string;
-  subtitle: string;
-  status: string;
-  audience: string;
-  sort_order: number;
-  updated_at?: string;
-};
-
 export type AdminContentBlock = {
   id: number;
   block_key: string;
@@ -440,17 +429,6 @@ export type AdminContentBlock = {
   version: number;
   updated_at?: string;
 };
-
-export function getAdminPages() {
-  return api<AdminPage[]>("/api/v1/admin/pages");
-}
-
-export function patchAdminPage(
-  id: number,
-  body: { title?: string; subtitle?: string; status?: string; sort_order?: number },
-) {
-  return api<AdminPage>(`/api/v1/admin/pages/${id}`, { method: "PATCH", json: body });
-}
 
 export function getAdminContentBlocks() {
   return api<AdminContentBlock[]>("/api/v1/admin/content-blocks");
@@ -537,10 +515,6 @@ export type SiteContent = {
   body: string;
   version: number;
 };
-
-export function getSitePages() {
-  return api<SitePage[]>("/api/v1/site/pages");
-}
 
 export function getSiteContent() {
   return api<SiteContent[]>("/api/v1/site/content");

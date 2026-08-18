@@ -14,7 +14,6 @@ import {
 import { AdminListStatus } from "../components/AdminListStatus";
 import { useToast } from "../context/ToastContext";
 import { displayLabel } from "../lib/displayLabels";
-import { AdminPagesPage } from "./AdminPagesPage";
 
 type SceneForm = {
   title: string;
@@ -27,23 +26,6 @@ type SceneForm = {
   enabled: boolean;
   required: boolean;
 };
-
-type EditTab =
-  | "basic"
-  | "flow"
-  | "content"
-  | "rules"
-  | "scope"
-  | "publish";
-
-const EDIT_TABS: { id: EditTab; label: string }[] = [
-  { id: "basic", label: "基础信息" },
-  { id: "flow", label: "实验流程" },
-  { id: "content", label: "页面内容" },
-  { id: "rules", label: "匹配与规则" },
-  { id: "scope", label: "开放范围" },
-  { id: "publish", label: "发布与预览" },
-];
 
 function formFromScene(s: AdminScene): SceneForm {
   const content = { ...s, ...(s.draft_content ?? {}) };
@@ -75,6 +57,85 @@ function sceneRunLabel(enabled: boolean, expStatus: string): string {
   if (expStatus === "archived") return "归档";
   if (expStatus !== "active") return "暂停";
   return enabled ? "开放" : "暂停";
+}
+
+function ScenePreview({
+  scene,
+  form,
+  rounds,
+  previewMode,
+  onPreviewModeChange,
+}: {
+  scene: AdminScene;
+  form: SceneForm;
+  rounds: number;
+  previewMode: "desktop" | "mobile";
+  onPreviewModeChange: (mode: "desktop" | "mobile") => void;
+}) {
+  return (
+    <aside className="scene-editor-preview">
+      <div className="scene-preview-toolbar">
+        <strong>参与端效果</strong>
+        <div className="scene-preview-modes" aria-label="预览尺寸">
+          <button
+            type="button"
+            className={previewMode === "desktop" ? "active" : ""}
+            onClick={() => onPreviewModeChange("desktop")}
+          >
+            桌面端
+          </button>
+          <button
+            type="button"
+            className={previewMode === "mobile" ? "active" : ""}
+            onClick={() => onPreviewModeChange("mobile")}
+          >
+            移动端
+          </button>
+        </div>
+      </div>
+      <div className={`scene-preview-frame${previewMode === "mobile" ? " is-mobile" : ""}`}>
+        <article
+          className={`scenario-card card${form.enabled ? "" : " scene-preview-disabled"}`}
+          data-no={scene.no}
+        >
+          {form.image_url ? (
+            <img className="scene-preview-image" src={form.image_url} alt={`${form.title || "场景"}提示`} />
+          ) : (
+            <div className="scene-image-placeholder">场景提示图片将在这里显示</div>
+          )}
+          <span className="scenario-status">{form.enabled ? "① 从此场景开始" : "暂停"}</span>
+          <h3>{form.title || "场景标题"}</h3>
+          <p>{form.short_desc || "场景简介将显示在这里"}</p>
+          <div className="scenario-meta">
+            <i>{rounds} 轮</i>
+            <i>真人同步</i>
+            <i>A / B</i>
+            <i>{form.required ? "必做" : "选做"}</i>
+          </div>
+          <button
+            className={`primary scene-preview-cta${form.enabled ? "" : " is-closed"}`}
+            type="button"
+            tabIndex={-1}
+          >
+            {form.enabled ? "开始唯一一次匹配 →" : "场景已暂停"}
+          </button>
+        </article>
+
+        <div className="scene-preview-choices">
+          <div className="choice-buttons">
+            <button className="choice-btn" type="button" tabIndex={-1}>
+              <b>A · {form.option_a || "选项 A"}</b>
+              <span>{form.option_a_text || "选项 A 说明"}</span>
+            </button>
+            <button className="choice-btn" type="button" tabIndex={-1}>
+              <b>B · {form.option_b || "选项 B"}</b>
+              <span>{form.option_b_text || "选项 B 说明"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
 }
 
 type Props = {
@@ -134,7 +195,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
   const [form, setForm] = useState<SceneForm | null>(null);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
   const [editorMode, setEditorMode] = useState<"preview" | "edit">("preview");
-  const [editTab, setEditTab] = useState<EditTab>("basic");
 
   const opsById = useMemo(() => {
     const m = new Map<number, OpsSceneRow>();
@@ -228,7 +288,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
     setForm(formFromScene(scene));
     setPreviewMode("desktop");
     setEditorMode("preview");
-    setEditTab("basic");
   }
 
   function closeEdit() {
@@ -279,313 +338,124 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
   if (editScene && form) {
     return (
       <div className="page editor-page">
-        <button className="backbtn" type="button" onClick={closeEdit} disabled={busy}>
-          ← 返回场景列表
-        </button>
-        <div className="editor-tabs" role="tablist">
-          {EDIT_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={editTab === t.id}
-              className={editTab === t.id ? "active" : ""}
-              onClick={() => setEditTab(t.id)}
-            >
-              {t.label}
+        <div className="scene-detail-head">
+          <div>
+            <button className="backbtn" type="button" onClick={closeEdit} disabled={busy}>
+              ← 返回场景列表
             </button>
-          ))}
+            <div className="scene-detail-title">
+              <h2>场景{String(editScene.no).padStart(2, "0")}：{form.title || "未命名场景"}</h2>
+              <span className={form.enabled ? "ops-pill open" : "ops-pill closed"}>
+                {form.enabled ? "开放" : "暂停"}
+              </span>
+              <span className="ops-pill">{form.required ? "必做" : "选做"}</span>
+              {editScene.draft_content ? <span className="ops-pill closed">有未发布草稿</span> : null}
+            </div>
+            <p>{editorMode === "preview" ? "检查参与者实际看到的场景内容。" : "修改左侧内容，右侧会同步显示参与端效果。"}</p>
+          </div>
+          {editorMode === "preview" ? (
+            <button className="primary" type="button" onClick={() => setEditorMode("edit")}>
+              编辑此场景
+            </button>
+          ) : (
+            <button className="secondary" type="button" onClick={() => setEditorMode("preview")} disabled={busy}>
+              返回预览
+            </button>
+          )}
         </div>
 
-        <div className="editor-mode-tabs" role="tablist" aria-label="场景编辑模式">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={editorMode === "preview"}
-            className={editorMode === "preview" ? "active" : ""}
-            onClick={() => setEditorMode("preview")}
-          >
-            先预览
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={editorMode === "edit"}
-            className={editorMode === "edit" ? "active" : ""}
-            onClick={() => setEditorMode("edit")}
-          >
-            再编辑
-          </button>
-          {editScene.draft_content ? <span className="ops-pill closed">有未发布草稿</span> : null}
-        </div>
-
-        <section className="card editor-workspace">
-          <div className="scene-editor-body editor-split">
-            <div className={`scene-editor-form cms-form${editorMode === "preview" ? " is-hidden" : ""}`}>
-              {editTab === "basic" ? (
-                <>
+        {editorMode === "preview" ? (
+          <section className="card scene-preview-page">
+            <ScenePreview
+              scene={editScene}
+              form={form}
+              rounds={rounds}
+              previewMode={previewMode}
+              onPreviewModeChange={setPreviewMode}
+            />
+          </section>
+        ) : (
+          <section className="card editor-workspace">
+            <div className="scene-editor-body editor-split">
+              <div className="scene-editor-form cms-form">
+                <section className="scene-form-section">
+                  <div className="scene-form-section-head">
+                    <b>场景展示</b>
+                    <small>{displayLabel("scene_keys", editScene.scene_key, "未命名场景")}</small>
+                  </div>
                   <label className="field">
                     场景标题
-                    <input
-                      value={form.title}
-                      onChange={(e) => setForm((f) => (f ? { ...f, title: e.target.value } : f))}
-                    />
+                    <input value={form.title} onChange={(e) => setForm((f) => (f ? { ...f, title: e.target.value } : f))} />
                   </label>
                   <label className="field">
-                    简介
-                    <textarea
-                      rows={3}
-                      value={form.short_desc}
-                      onChange={(e) =>
-                        setForm((f) => (f ? { ...f, short_desc: e.target.value } : f))
-                      }
-                    />
+                    场景简介
+                    <textarea rows={3} value={form.short_desc} onChange={(e) => setForm((f) => (f ? { ...f, short_desc: e.target.value } : f))} />
                   </label>
                   <label className="field">
                     场景提示图片 URL（可选）
-                    <input
-                      type="url"
-                      placeholder="https://example.com/scene.jpg"
-                      value={form.image_url}
-                      onChange={(e) =>
-                        setForm((f) => (f ? { ...f, image_url: e.target.value } : f))
-                      }
-                    />
-                    <small>建议使用能帮助参与者理解情境的图片，避免纯装饰素材。</small>
+                    <input type="url" placeholder="https://example.com/scene.jpg" value={form.image_url} onChange={(e) => setForm((f) => (f ? { ...f, image_url: e.target.value } : f))} />
+                    <small>使用帮助参与者理解情境的图片，避免纯装饰素材。</small>
                   </label>
-                    <p className="ops-hint">场景：{displayLabel("scene_keys", editScene.scene_key, "未命名场景")}</p>
-                </>
-              ) : null}
+                </section>
 
-              {editTab === "flow" ? (
-                <>
-                  <p className="ops-hint">
-                    每场景轮次由所属实验统一配置，当前为 <b>{rounds}</b> 轮。
-                  </p>
-                  <label className="field">
-                    所属实验
-                    <input value={editExp?.title || "—"} disabled />
-                  </label>
-                  <label className="field">
-                    实验编码
-                    <input value={editExp?.code || "—"} disabled />
-                  </label>
-                  <p className="ops-hint">调整轮次请在列表中对该实验使用更多操作（若后续开放）。</p>
-                </>
-              ) : null}
-
-              {editTab === "content" ? (
-                <>
+                <section className="scene-form-section">
+                  <div className="scene-form-section-head"><b>参与者选择</b></div>
                   <div className="cms-option-grid">
                     <label className="field">
                       选项 A 名称
-                      <input
-                        value={form.option_a}
-                        onChange={(e) =>
-                          setForm((f) => (f ? { ...f, option_a: e.target.value } : f))
-                        }
-                      />
+                      <input value={form.option_a} onChange={(e) => setForm((f) => (f ? { ...f, option_a: e.target.value } : f))} />
                     </label>
                     <label className="field">
                       选项 B 名称
-                      <input
-                        value={form.option_b}
-                        onChange={(e) =>
-                          setForm((f) => (f ? { ...f, option_b: e.target.value } : f))
-                        }
-                      />
+                      <input value={form.option_b} onChange={(e) => setForm((f) => (f ? { ...f, option_b: e.target.value } : f))} />
                     </label>
                   </div>
                   <label className="field">
                     选项 A 说明
-                    <textarea
-                      rows={3}
-                      value={form.option_a_text}
-                      onChange={(e) =>
-                        setForm((f) => (f ? { ...f, option_a_text: e.target.value } : f))
-                      }
-                    />
+                    <textarea rows={3} value={form.option_a_text} onChange={(e) => setForm((f) => (f ? { ...f, option_a_text: e.target.value } : f))} />
                   </label>
                   <label className="field">
                     选项 B 说明
-                    <textarea
-                      rows={3}
-                      value={form.option_b_text}
-                      onChange={(e) =>
-                        setForm((f) => (f ? { ...f, option_b_text: e.target.value } : f))
-                      }
-                    />
+                    <textarea rows={3} value={form.option_b_text} onChange={(e) => setForm((f) => (f ? { ...f, option_b_text: e.target.value } : f))} />
                   </label>
-                </>
-              ) : null}
+                </section>
 
-              {editTab === "rules" ? (
-                <>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={form.required}
-                      onChange={(e) =>
-                        setForm((f) => (f ? { ...f, required: e.target.checked } : f))
-                      }
-                    />
-                    必做场景
-                  </label>
-                  <p className="ops-hint">
-                    必做场景需完成后方可推进实验流程；选做场景可跳过。匹配仍为真人同步对局。
-                  </p>
-                </>
-              ) : null}
-
-              {editTab === "scope" ? (
-                <>
-                  <div className="scene-open-control scene-open-control-inline">
-                    <div className="scene-open-row">
-                      <span>参与端开放</span>
-                      <button
-                        type="button"
-                        className={`ym-switch${form.enabled ? " on" : ""}`}
-                        role="switch"
-                        aria-checked={form.enabled}
-                        onClick={() =>
-                          setForm((f) => (f ? { ...f, enabled: !f.enabled } : f))
-                        }
-                      >
-                        <i />
-                      </button>
-                      <em className={form.enabled ? "ops-pill open" : "ops-pill closed"}>
-                        {form.enabled ? "开放" : "暂停"}
-                      </em>
-                    </div>
-                    <p>
-                      暂停后，参与者看不到该场景，也无法发起新匹配；已在进行的对局仍可继续。这与实验「归档」不同。
-                    </p>
+                <section className="scene-form-section">
+                  <div className="scene-form-section-head"><b>运行设置</b></div>
+                  <div className="scene-runtime-summary">
+                    <span>所属实验<b>{editExp?.title || "—"}</b></span>
+                    <span>每场景轮数<b>{rounds} 轮</b></span>
+                    <span>实验状态<b>{experimentStatusLabel(editExp?.status || "draft")}</b></span>
                   </div>
-                  <p className="ops-hint">
-                    实验级状态：{experimentStatusLabel(editExp?.status || "draft")}
-                    （开放 / 暂停控制运行；归档表示生命周期结束）
-                  </p>
-                </>
-              ) : null}
+                  <div className="scene-setting-row">
+                    <div><b>必做场景</b><small>关闭后，参与者可以跳过该场景。</small></div>
+                    <button type="button" className={`ym-switch${form.required ? " on" : ""}`} role="switch" aria-checked={form.required} onClick={() => setForm((f) => (f ? { ...f, required: !f.required } : f))}><i /></button>
+                  </div>
+                  <div className="scene-setting-row">
+                    <div><b>参与端开放</b><small>暂停后不可发起新匹配，进行中的对局不受影响。</small></div>
+                    <button type="button" className={`ym-switch${form.enabled ? " on" : ""}`} role="switch" aria-checked={form.enabled} onClick={() => setForm((f) => (f ? { ...f, enabled: !f.enabled } : f))}><i /></button>
+                  </div>
+                </section>
+              </div>
 
-              {editTab === "publish" ? (
-                <>
-                  <ul className="ops-hint" style={{ margin: 0, paddingLeft: 18 }}>
-                    <li>场景运行状态：{form.enabled ? "开放" : "暂停"}</li>
-                    <li>实验状态：{experimentStatusLabel(editExp?.status || "draft")}</li>
-                    <li>必做：{form.required ? "是" : "否"}</li>
-                  </ul>
-                </>
-              ) : null}
+              <ScenePreview
+                scene={editScene}
+                form={form}
+                rounds={rounds}
+                previewMode={previewMode}
+                onPreviewModeChange={setPreviewMode}
+              />
             </div>
 
-            <aside className={`scene-editor-preview${editorMode === "preview" ? " is-full" : ""}`}>
-              <div className="scene-preview-toolbar">
-                <strong>预览</strong>
-                <div className="scene-preview-modes">
-                  <button
-                    type="button"
-                    className={previewMode === "desktop" ? "active" : ""}
-                    onClick={() => setPreviewMode("desktop")}
-                  >
-                    桌面端
-                  </button>
-                  <button
-                    type="button"
-                    className={previewMode === "mobile" ? "active" : ""}
-                    onClick={() => setPreviewMode("mobile")}
-                  >
-                    移动端
-                  </button>
-                </div>
+            <div className="editor-page-foot">
+              <button className="secondary" type="button" onClick={() => setEditorMode("preview")} disabled={busy}>取消编辑</button>
+              <div className="scene-editor-foot-right">
+                <button className="secondary" type="button" disabled={busy} onClick={() => void saveScene("draft")}>{busy ? "保存中…" : "保存草稿"}</button>
+                <button className="primary" type="button" disabled={busy} onClick={() => void saveScene("publish")}>发布到参与端</button>
               </div>
-              <div
-                className={`scene-preview-frame${previewMode === "mobile" ? " is-mobile" : ""}`}
-              >
-                <article
-                  className={`scenario-card card${form.enabled ? "" : " scene-preview-disabled"}`}
-                  data-no={editScene.no}
-                >
-                  {form.image_url ? (
-                    <img className="scene-preview-image" src={form.image_url} alt={`${form.title || "场景"}提示`} />
-                  ) : (
-                    <div className="scene-image-placeholder">场景提示图片将在这里显示</div>
-                  )}
-                  <span className="scenario-status">
-                    {form.enabled ? "① 从此场景开始" : "暂停"}
-                  </span>
-                  <h3>{form.title || "场景标题"}</h3>
-                  <p>{form.short_desc || "场景简介将显示在这里"}</p>
-                  <div className="scenario-meta">
-                    <i>{rounds} 轮</i>
-                    <i>真人同步</i>
-                    <i>A / B</i>
-                    {form.required ? <i>必做</i> : <i>选做</i>}
-                  </div>
-                  <button
-                    className={`primary scene-preview-cta${form.enabled ? "" : " is-closed"}`}
-                    type="button"
-                    tabIndex={-1}
-                  >
-                    {form.enabled ? "开始唯一一次匹配 →" : "场景已暂停"}
-                  </button>
-                </article>
-
-                <div className="scene-preview-choices">
-                  <div className="choice-buttons">
-                    <button className="choice-btn" type="button" tabIndex={-1}>
-                      <b>A · {form.option_a || "选项 A"}</b>
-                      <span>{form.option_a_text || "选项 A 说明"}</span>
-                    </button>
-                    <button className="choice-btn" type="button" tabIndex={-1}>
-                      <b>B · {form.option_b || "选项 B"}</b>
-                      <span>{form.option_b_text || "选项 B 说明"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          <div className="editor-page-foot">
-            <button className="secondary" type="button" onClick={closeEdit} disabled={busy}>
-              取消
-            </button>
-            <div className="scene-editor-foot-right">
-              <button
-                className="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void saveScene("draft")}
-              >
-                {busy ? "保存中…" : "保存草稿"}
-              </button>
-              <button
-                className="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void saveScene("publish")}
-              >
-                发布到参与端
-              </button>
-              <button
-                className="primary"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  if (!onViewParticipant) {
-                    toast("当前无法进入预览参与端，请从侧栏底部进入");
-                    return;
-                  }
-                  void saveScene("publish", true);
-                }}
-                title="发布并查看参与端"
-              >
-                发布并查看参与端
-              </button>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </div>
     );
   }
@@ -729,7 +599,7 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
                               disabled={busy}
                               onClick={() => openEdit(exp, s)}
                             >
-                              预览 / 编辑
+                              预览
                             </button>
                             <MoreMenu busy={busy}>
                               <button
@@ -769,7 +639,6 @@ export function AdminExperimentsPage({ onViewParticipant }: Props) {
         </div>
       </section>
 
-      <AdminPagesPage embedded />
     </div>
   );
 }

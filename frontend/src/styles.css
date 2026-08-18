@@ -2621,15 +2621,23 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 .ym-switch.on i{transform:translateX(20px)}
 .ym-switch:disabled{opacity:.55;cursor:not-allowed}
 
-/* 大编辑器改为整页：列表 → 编辑页，不再用全屏模态 */
+/* 场景详情：先核对参与端效果，再进入左右分栏编辑 */
 .editor-page .backbtn{
   display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;
   padding:0;border:0;background:transparent;cursor:pointer;font-size:14px
 }
+.scene-detail-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:18px
+}
+.scene-detail-head>div:first-child{min-width:0}
+.scene-detail-head h2{margin:0;font-size:24px;line-height:1.35}
+.scene-detail-head p{margin:8px 0 0;color:var(--muted);font-size:13px}
+.scene-detail-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.scene-detail-head>.primary,.scene-detail-head>.secondary{flex:0 0 auto;min-width:112px}
 .editor-workspace{padding:0;overflow:hidden}
 .editor-workspace.editor-simple{display:flex;flex-direction:column}
 .editor-split{
-  min-height:min(640px, calc(100vh - 260px));
+  min-height:min(700px, calc(100vh - 250px));
 }
 .editor-page .scene-editor-form{max-height:none}
 .editor-page-foot{
@@ -2640,16 +2648,30 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 .editor-page-foot .secondary{min-width:96px}
 
 .scene-editor-body{
-  display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-height:0;overflow:hidden
+  display:grid;grid-template-columns:minmax(340px,38%) minmax(0,62%);gap:0;flex:1;min-height:0;overflow:hidden
 }
 .scene-editor-form{
-  overflow:auto;padding:18px 22px 12px;border-right:1px solid var(--line)
+  overflow:auto;padding:22px 24px 16px;border-right:1px solid var(--line)
 }
+.scene-form-section{padding:0 0 22px;margin:0 0 22px;border-bottom:1px solid var(--line)}
+.scene-form-section:last-child{padding-bottom:0;margin-bottom:0;border-bottom:0}
+.scene-form-section-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:14px}
+.scene-form-section-head b{font-size:15px}
+.scene-form-section-head small{color:var(--muted);font-size:12px}
+.scene-runtime-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.scene-runtime-summary span{padding:10px;border-radius:9px;background:#f6f8fc;color:var(--muted);font-size:11px}
+.scene-runtime-summary b{display:block;margin-top:4px;color:var(--ink);font-size:13px}
+.scene-setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 0;border-top:1px solid var(--line)}
+.scene-setting-row>div{display:flex;flex-direction:column;gap:4px}
+.scene-setting-row small{color:var(--muted);font-size:11px;line-height:1.5}
 .scene-editor-checks{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 4px;font-size:13px}
 .scene-editor-checks label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .scene-editor-preview{
-  overflow:auto;padding:18px 22px;background:#F7F9FF
+  overflow:auto;padding:22px 26px;background:#F7F9FF
 }
+.scene-preview-page{padding:0;overflow:hidden;max-width:1120px;margin:0 auto}
+.scene-preview-page .scene-editor-preview{padding:24px 28px 30px}
+.scene-preview-page .scene-preview-frame{max-width:1000px;margin-left:auto;margin-right:auto}
 /* —— 博弈大厅 / 对局选项：结构样式（主题色覆盖见上方） —— */
 .scene-grid{
   display:grid;grid-template-columns:repeat(2,1fr);gap:18px
@@ -2832,12 +2854,13 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 .review-details summary{cursor:pointer;font-weight:700;color:#35415a}
 .answer-review-list,.audit-event-list{margin-top:10px;max-height:280px;overflow:auto;display:grid;gap:7px}
 .answer-review-list>div,.audit-event-list>div{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:8px;background:#f7f9fc;font-size:13px}
-.editor-mode-tabs{display:flex;align-items:center;gap:8px;margin:12px 0}
-.editor-mode-tabs button{min-height:40px;padding:0 18px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#5a667e;font-weight:700;cursor:pointer}
-.editor-mode-tabs button.active{border-color:var(--violet);background:var(--soft);color:var(--violet)}
-.scene-editor-form.is-hidden{display:none}
-.scene-editor-preview.is-full{grid-column:1/-1;max-width:900px;width:100%;margin:0 auto}
 .scene-preview-image{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:14px;border:1px solid var(--line)}
 .scene-image-placeholder{min-height:112px;border:1px dashed #c8d1e2;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;color:#8792a8;background:#f8faff;font-size:13px}
 .participant-scene-image{max-height:none;overflow:hidden;padding:0}.participant-scene-image img{display:block;width:100%;max-height:240px;object-fit:cover}
 @media(max-width:720px){.profile-form,.review-summary-grid{grid-template-columns:1fr}.completion-actions{align-items:stretch;flex-direction:column}.completion-actions button{width:100%}}
+@media(max-width:720px){
+  .scene-detail-head{align-items:stretch;flex-direction:column}
+  .scene-detail-head>.primary,.scene-detail-head>.secondary{width:100%}
+  .scene-runtime-summary{grid-template-columns:1fr}
+  .scene-preview-page .scene-editor-preview{padding:16px}
+}

@@ -2067,31 +2067,6 @@ textarea:focus-visible,
   display: none;
 }
 
-.editor-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0 0;
-}
-
-.editor-tabs button {
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--tech-line, #e4e8f0);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--tech-muted, #6b778c);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.editor-tabs button.active {
-  border-color: var(--tech-blue, #3157d5);
-  background: var(--tech-blue-pale, #eef3ff);
-  color: var(--tech-navy, #142238);
-  font-weight: 600;
-}
-
 .scene-manage-head,
 .scene-manage-row {
   display: grid;
