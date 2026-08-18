@@ -34,6 +34,8 @@ trap cleanup EXIT
 
 "$(dirname "$0")/verify_database_backup.sh" "$latest_backup"
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$temporary_dump" "$latest_backup"
+chown root:postgres "$temporary_dump"
+chmod 640 "$temporary_dump"
 sudo -u postgres dropdb --if-exists "$TEST_DATABASE"
 sudo -u postgres createdb --owner="$PGUSER" "$TEST_DATABASE"
 sudo -u postgres pg_restore \
