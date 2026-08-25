@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="YangMind Lab 人格与合作博弈实验平台">
-  <title>YangMind Lab · 人格与合作博弈实验平台</title>
+  <meta name="description" content="ChengLab 人格与合作博弈实验平台">
+  <title>ChengLab · 人格与合作博弈实验平台</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <section id="auth">
     <div class="auth-visual">
-      <div class="brand"><i>YM</i><strong>YangMind Lab</strong></div>
+      <div class="brand"><i>CL</i><strong>ChengLab</strong></div>
       <div class="copy"><div class="eyebrow">行为科学实验平台</div><h1>在选择之间，<br>看见合作的可能。</h1><p>连接人格测量与策略博弈，让每一次决策都成为理解合作行为的线索。</p><div class="signal"><div class="orb"></div><div><b>2,486</b><span>次有效博弈记录</span></div><div><b>92.4%</b><span>问卷有效完成率</span></div></div></div>
-      <div class="copyright">© 2026 YangMind Lab · 行为与人格研究中心</div>
+      <div class="copyright">© 2026 ChengLab · 行为与人格研究中心</div>
     </div>
-    <div class="auth-panel"><div class="auth-card"><div class="eyebrow">欢迎来到 YANGMIND LAB</div><h2 id="auth-title">登录你的账号</h2><p>继续你的问卷与博弈实验</p><div class="tabs"><button class="active" onclick="setAuth('login',this)">登录</button><button onclick="setAuth('register',this)">注册</button></div><div id="nickname" class="field hidden">昵称<input placeholder="你希望如何被称呼"></div><label class="field">邮箱<input id="login-email" type="email" value="researcher@yangmind.cn"></label><label class="field">密码<input id="login-password" type="password" value="yangmind2026"></label><button class="primary auth-submit" onclick="submitAccount()" id="submit-auth">登录并进入 →</button><p class="login-route">管理员使用管理邮箱登录后，将自动进入管理控制台。</p><p class="note">单文件演示版不会上传任何数据</p></div></div>
+    <div class="auth-panel"><div class="auth-card"><div class="eyebrow">欢迎来到 CHENGLAB</div><h2 id="auth-title">登录你的账号</h2><p>继续你的问卷与博弈实验</p><div class="tabs"><button class="active" onclick="setAuth('login',this)">登录</button><button onclick="setAuth('register',this)">注册</button></div><div id="nickname" class="field hidden">昵称<input placeholder="你希望如何被称呼"></div><label class="field">邮箱<input id="login-email" type="email" value="researcher@chenglab.cn"></label><label class="field">密码<input id="login-password" type="password" value="chenglab2026"></label><button class="primary auth-submit" onclick="submitAccount()" id="submit-auth">登录并进入 →</button><p class="login-route">管理员使用管理邮箱登录后，将自动进入管理控制台。</p><p class="note">单文件演示版不会上传任何数据</p></div></div>
   </section>
   <section id="app" class="hidden">
-    <aside class="sidebar"><div class="brand"><i>YM</i><strong>YangMind Lab</strong></div><div class="space" id="space-title">参与者空间</div><nav class="nav" id="nav"></nav><div class="profile"><div class="avatar" id="avatar">林</div><div><b id="profile-name">林知夏</b><small id="profile-id">ID · U-1024</small></div><button onclick="logout()" title="退出">↗</button></div></aside>
-    <main class="main"><header class="topbar"><div><div class="crumb">YANGMIND LAB <em>/</em> <span id="crumb-role">参与者空间</span></div><h1 id="page-title">BFI-44 人格问卷</h1><p id="page-sub">完成问卷后即可解锁全部博弈实验</p></div><span class="sync">本地演示已就绪</span></header><div class="content" id="content"></div></main>
+    <aside class="sidebar"><div class="brand"><i>CL</i><strong>ChengLab</strong></div><div class="space" id="space-title">参与者空间</div><nav class="nav" id="nav"></nav><div class="profile"><div class="avatar" id="avatar">林</div><div><b id="profile-name">林知夏</b><small id="profile-id">ID · U-1024</small></div><button onclick="logout()" title="退出">↗</button></div></aside>
+    <main class="main"><header class="topbar"><div><div class="crumb">CHENGLAB <em>/</em> <span id="crumb-role">参与者空间</span></div><h1 id="page-title">BFI-44 人格问卷</h1><p id="page-sub">完成问卷后即可解锁全部博弈实验</p></div><span class="sync">本地演示已就绪</span></header><div class="content" id="content"></div></main>
   </section>
   <div class="toast" id="toast"></div>
   <script src="app.js"></script>

@@ -104,8 +104,8 @@ export function AuthPage() {
           </span>
         </div>
         <div className="brand auth-reveal" style={{ ["--d" as string]: "80ms" }}>
-          <i>YM</i>
-          <strong>YangMind Lab</strong>
+          <i>CL</i>
+          <strong>ChengLab</strong>
         </div>
         <div className="copy">
           <div className="eyebrow auth-reveal" style={{ ["--d" as string]: "320ms" }}>
@@ -121,7 +121,7 @@ export function AuthPage() {
           </p>
         </div>
         <div className="copyright auth-reveal" style={{ ["--d" as string]: "1180ms" }}>
-          © 2026 YangMind Lab · {appVersion || "加载中…"}
+          © 2026 ChengLab · {appVersion || "加载中…"}
         </div>
       </div>
       <div className="auth-panel">
@@ -136,7 +136,7 @@ export function AuthPage() {
               aria-hidden={mode !== "login"}
               inert={mode !== "login"}
             >
-              <div className="eyebrow">欢迎来到 YANGMIND LAB</div>
+              <div className="eyebrow">欢迎来到 CHENGLAB</div>
               <h2>登录你的账号</h2>
               <p>继续你的问卷与博弈实验</p>
               <div className="tabs" role="tablist">
@@ -216,7 +216,7 @@ export function AuthPage() {
               aria-hidden={mode !== "register"}
               inert={mode !== "register"}
             >
-              <div className="eyebrow">欢迎来到 YANGMIND LAB</div>
+              <div className="eyebrow">欢迎来到 CHENGLAB</div>
               <h2>创建研究账号</h2>
               <p>注册后即可开始人格问卷与合作博弈</p>
               <div className="tabs" role="tablist">

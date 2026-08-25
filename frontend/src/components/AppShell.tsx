@@ -124,7 +124,7 @@ const fallbackTitles: Record<View, [string, string]> = {
   audit: ["操作记录", "追踪后台关键操作"],
   pages: ["场景管理", "参与端页面已并入场景管理"],
   content: ["公告与公共文案", "系统公告与页面提示文案"],
-  developers: ["开发者星球", "认识构建 YangMind 的团队"],
+  developers: ["开发者星球", "认识构建 ChengLab 的团队"],
 };
 
 function shortSubtitle(configured: string | undefined, fallback: string): string {
@@ -287,8 +287,8 @@ export function AppShell({
         : null}
       <aside className="sidebar">
         <div className="brand">
-          <i>YM</i>
-          <strong>YangMind Lab</strong>
+          <i>CL</i>
+          <strong>ChengLab</strong>
         </div>
         <div className="space" id="space-title">
           {spaceLabel}
@@ -389,7 +389,7 @@ export function AppShell({
         <header className={`topbar${titleHandoff ? " topbar--handoff" : ""}`}>
           <div className="topbar-text">
             <div className="crumb">
-              YANGMIND LAB <em>/</em>{" "}
+              CHENGLAB <em>/</em>{" "}
               <span id="crumb-role">{spaceLabel}</span>
             </div>
             <div className="topbar-title-slot">
