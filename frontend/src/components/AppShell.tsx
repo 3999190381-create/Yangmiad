@@ -12,6 +12,7 @@ import {
   LogOut,
   Megaphone,
   MonitorPlay,
+  Orbit,
   Trophy,
   User,
   UserCog,
@@ -41,7 +42,8 @@ type View =
   | "sub_admins"
   | "audit"
   | "pages"
-  | "content";
+  | "content"
+  | "developers";
 
 type NavItem = { id: View; icon: LucideIcon; label: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -50,6 +52,7 @@ const userNavBase: NavItem[] = [
   { id: "bfi", icon: FileText, label: "BFI-44 问卷" },
   { id: "games", icon: FlaskConical, label: "博弈 PK" },
   { id: "rank", icon: Trophy, label: "排行榜" },
+  { id: "developers", icon: Orbit, label: "开发者星球" },
   { id: "profile", icon: User, label: "我的账号" },
 ];
 
@@ -80,6 +83,7 @@ const superAdminNavGroups: NavGroup[] = [
   {
     label: "系统",
     items: [
+      { id: "developers", icon: Orbit, label: "开发者星球" },
       { id: "audit", icon: ClipboardList, label: "操作记录" },
       { id: "profile", icon: User, label: "我的账号" },
     ],
@@ -97,7 +101,10 @@ const subAdminNavGroups: NavGroup[] = [
   },
   {
     label: "账号",
-    items: [{ id: "profile", icon: User, label: "我的账号" }],
+    items: [
+      { id: "developers", icon: Orbit, label: "开发者星球" },
+      { id: "profile", icon: User, label: "我的账号" },
+    ],
   },
 ];
 
@@ -117,6 +124,7 @@ const fallbackTitles: Record<View, [string, string]> = {
   audit: ["操作记录", "追踪后台关键操作"],
   pages: ["场景管理", "参与端页面已并入场景管理"],
   content: ["公告与公共文案", "系统公告与页面提示文案"],
+  developers: ["开发者星球", "认识构建 YangMind 的团队"],
 };
 
 function shortSubtitle(configured: string | undefined, fallback: string): string {
@@ -196,7 +204,7 @@ export function AppShell({
 
   const staffGroups = superAdmin ? superAdminNavGroups : subAdmin ? subAdminNavGroups : [];
   const participantItems = userNavBase.filter((item) => {
-    if (item.id === "profile") return true;
+    if (item.id === "profile" || item.id === "developers") return true;
     const cfg = byKey[item.id];
     if (!pages.length) return true;
     return cfg?.status === "published";

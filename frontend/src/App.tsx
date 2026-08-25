@@ -19,6 +19,7 @@ import { AdminOpsPage } from "./pages/AdminOpsPage";
 import { AdminTeamPage } from "./pages/AdminTeamPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { BfiPage } from "./pages/BfiPage";
+import { DevelopersPage } from "./pages/DevelopersPage";
 import { GamesPage } from "./pages/GamesPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RankPage } from "./pages/RankPage";
@@ -180,6 +181,9 @@ export default function App() {
       break;
     case "profile":
       content = <ProfilePage />;
+      break;
+    case "developers":
+      content = <DevelopersPage />;
       break;
     case "ops":
       content =
