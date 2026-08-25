@@ -277,7 +277,7 @@ export function AppShell({
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
-      {titleHandoff
+      {titleHandoff && view !== "developers"
         ? createPortal(
             <h1 ref={flyerRef} className="shell-title-flyer" aria-hidden>
               {title}
@@ -427,8 +427,8 @@ export function AppShell({
             ) : null}
           </div>
         </header>
-        <div className="content" id="content">
-          {titleHandoff ? (
+        <div className={`content${view === "developers" ? " developers-content" : ""}`} id="content">
+          {titleHandoff && view !== "developers" ? (
             <div className="shell-page-head">
               <h1 ref={placeholderRef} className="shell-page-title-slot" aria-hidden>
                 {title}
