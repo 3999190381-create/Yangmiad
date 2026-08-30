@@ -1,4 +1,4 @@
-"""管理端研究数据导出：用户层 / 问卷答卷 / 问卷质量 / 博弈轮次。"""
+"""管理端研究数据导出：用户、问卷、博弈与脱敏行为追踪。"""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.roles import is_sudo
+from app.models.analytics import BehaviorEvent
 from app.models.game import GameComprehension, GameSession
 from app.models.match import PvpDecisionTelemetry, PvpMatch
 from app.models.survey import (
@@ -25,7 +26,7 @@ from app.models.survey import (
 )
 from app.models.user import User
 
-ExportKind = Literal["users", "survey-answers", "survey-quality", "runs"]
+ExportKind = Literal["users", "survey-answers", "survey-quality", "runs", "behavior-events"]
 ExportFormat = Literal["csv", "json"]
 
 _CATEGORY_ZH = {
@@ -140,6 +141,7 @@ def _default_basename(kind: ExportKind, include_debug: bool) -> str:
         "survey-answers": "survey_answers",
         "survey-quality": "survey_quality",
         "runs": "runs",
+        "behavior-events": "behavior_events",
     }[kind]
     debug = "debug_" if include_debug else ""
     return f"{prefix}_{debug}{stamp}"
@@ -1053,6 +1055,52 @@ def build_runs_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
     return records if fmt == "json" else rows
 
 
+def build_behavior_events_export(db: Session, *, include_debug: bool, fmt: ExportFormat):
+    query = (
+        db.query(BehaviorEvent, User)
+        .join(User, User.id == BehaviorEvent.user_id)
+        .filter(User.role == "participant")
+        .order_by(BehaviorEvent.occurred_at, BehaviorEvent.id)
+    )
+    if not include_debug:
+        query = query.filter(User.is_debug.is_(False))
+
+    header = [
+        "事件ID", "参与者编号", "昵称", "会话ID", "设备ID", "页面", "事件类型",
+        "页面阶段", "控件标识", "发生时间", "事件属性JSON", "浏览器信息", "接收时间",
+    ]
+    rows = CsvRowSink(header) if fmt == "csv" else None
+    records: list[dict] = []
+    for event, user in query.yield_per(1000):
+        record = {
+            "event_id": event.event_id,
+            "user_public_id": user.public_id,
+            "nickname": user.nickname,
+            "session_id": event.session_id,
+            "device_id": event.device_id,
+            "surface": event.surface,
+            "event_type": event.event_type,
+            "stage": event.stage,
+            "element_key": event.element_key,
+            "occurred_at": event.occurred_at.isoformat() if event.occurred_at else None,
+            "properties": event.properties or {},
+            "user_agent": event.user_agent,
+            "received_at": event.received_at.isoformat() if event.received_at else None,
+        }
+        if fmt == "json":
+            records.append(record)
+        else:
+            assert rows is not None
+            rows.append([
+                record["event_id"], record["user_public_id"], record["nickname"],
+                record["session_id"], record["device_id"], record["surface"],
+                record["event_type"], record["stage"], record["element_key"],
+                record["occurred_at"], json.dumps(record["properties"], ensure_ascii=False),
+                record["user_agent"], record["received_at"],
+            ])
+    return records if fmt == "json" else rows
+
+
 def export_dataset(
     db: Session,
     admin: User,
@@ -1067,6 +1115,7 @@ def export_dataset(
         "survey-answers": build_survey_answers_export,
         "survey-quality": build_survey_quality_export,
         "runs": build_runs_export,
+        "behavior-events": build_behavior_events_export,
     }
     data = builders[kind](db, include_debug=include_debug, fmt=fmt)
     return file_response(

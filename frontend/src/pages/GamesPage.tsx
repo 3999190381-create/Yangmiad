@@ -10,6 +10,8 @@ import { LabLoader } from "../components/LabLoader";
 import { PersonalityPortrait } from "../components/PersonalityPortrait";
 import { useSiteContent } from "../hooks/useSite";
 import { dimensionsFromScores } from "../lib/personalityMeta";
+import { useBehaviorTracking } from "../hooks/useBehaviorTracking";
+import { useAuth } from "../context/AuthContext";
 
 type Stage = "lobby" | "comprehension" | "scenes" | "matching" | "matched" | "pvp";
 
@@ -59,6 +61,7 @@ function useElapsedSeconds(active: boolean) {
 
 export function GamesPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const {
     demoMode,
     skipSurvey: demoSkipSurvey,
@@ -84,6 +87,13 @@ export function GamesPage() {
   const zeroPollKey = useRef("");
   const matchNotifiedId = useRef<number | null>(null);
   const matchFetchRef = useRef<{ id: number; promise: Promise<PvpMatch> } | null>(null);
+
+  useBehaviorTracking({
+    surface: "games",
+    participantKey: user?.public_id || "",
+    stage: loading ? "loading" : stage,
+    enabled: !demoMode && Boolean(user),
+  });
 
   const fetchMatchOnce = useCallback((id: number) => {
     const cur = matchFetchRef.current;
@@ -544,23 +554,68 @@ export function GamesPage() {
           <article className={`game card ${progress?.unlock_games ? "" : "locked"}`}>
             <div className="art prison">
               <span>01 · 囚徒困境</span>
-              <div className="art-motif prison-motif" aria-hidden>
-                <b className="art-glow" />
-                <div className="bars">
-                  {Array.from({ length: 5 }, (_, i) => (
-                    <i key={i} />
-                  ))}
-                </div>
-                <em className="prison-balance">
-                  <i />
-                  <i />
-                </em>
-              </div>
+              <svg className="game-diagram prison-diagram" viewBox="0 0 560 175" role="img">
+                <title>囚徒困境玩法示意</title>
+                <desc>两名参与者分别在两个选项中做出选择，结果暂时隐藏。</desc>
+                <ellipse className="scene-aura" cx="280" cy="102" rx="180" ry="88" />
+                <path className="scene-grid" d="M24 145H536M56 48v92m448-92v92" />
+                <g className="prison-chamber chamber-left">
+                  <rect x="25" y="42" width="181" height="105" rx="24" />
+                  <path d="M103 53v83M117 53v83" />
+                </g>
+                <g className="prison-chamber chamber-right">
+                  <rect x="354" y="42" width="181" height="105" rx="24" />
+                  <path d="M443 53v83M457 53v83" />
+                </g>
+                <g className="diagram-player diagram-player-left">
+                  <circle cx="66" cy="82" r="15" />
+                  <path d="M43 127c2-20 12-31 23-31s21 11 23 31" />
+                </g>
+                <g className="diagram-player diagram-player-right">
+                  <circle cx="494" cy="82" r="15" />
+                  <path d="M471 127c2-20 12-31 23-31s21 11 23 31" />
+                </g>
+                <g className="diagram-choice diagram-choice-left">
+                  <circle className="choice-shell" cx="161" cy="72" r="18" />
+                  <circle cx="161" cy="72" r="5.5" />
+                  <circle className="choice-shell" cx="161" cy="117" r="18" />
+                  <path className="choice-diamond" d="M161 109l8 8-8 8-8-8z" />
+                </g>
+                <g className="diagram-choice diagram-choice-right">
+                  <circle className="choice-shell" cx="399" cy="72" r="18" />
+                  <circle cx="399" cy="72" r="5.5" />
+                  <circle className="choice-shell" cx="399" cy="117" r="18" />
+                  <path className="choice-diamond" d="M399 109l8 8-8 8-8-8z" />
+                </g>
+                <path className="diagram-route route-left" d="M180 72C218 72 226 80 240 87M180 117c38 0 46-17 60-24" />
+                <path className="diagram-route route-right" d="M380 72c-38 0-46 8-60 15m60 30c-38 0-46-17-60-24" />
+                <g className="diagram-result">
+                  <circle className="result-orbit outer" cx="280" cy="90" r="43" />
+                  <circle cx="280" cy="90" r="31" />
+                  <rect className="result-lock" x="268" y="88" width="24" height="19" rx="5" />
+                  <path className="result-lock" d="M273 88v-6a7 7 0 0114 0v6" />
+                  <circle className="result-keyhole" cx="280" cy="97" r="2.4" />
+                </g>
+              </svg>
             </div>
             <div className="gamebody">
               <span>非零和 · 同时行动</span>
               <h3>囚徒困境</h3>
               <p>合作带来稳定收益，单方面背叛可能获得更高回报。</p>
+              <div className="stats" aria-label="囚徒困境开发状态">
+                <span>
+                  <b>暂无</b>
+                  轮/场
+                </span>
+                <span>
+                  <b>暂无</b>
+                  匹配
+                </span>
+                <span>
+                  <b>暂无</b>
+                  限时
+                </span>
+              </div>
               <button
                 className="primary"
                 type="button"
@@ -573,18 +628,49 @@ export function GamesPage() {
           <article className={`game card ${progress?.unlock_games ? "" : "locked"}`}>
             <div className="art stag">
               <span>02 · 猎鹿博弈</span>
-              <div className="art-motif stag-motif" aria-hidden>
-                <b className="art-glow" />
-                <i className="stag-hill" />
-                <i className="stag-tree t1" />
-                <i className="stag-tree t2" />
-                <i className="stag-tree t3" />
-                <em className="stag-balance">
-                  <i />
-                  <i />
-                </em>
-                <i className="stag-mark" />
-              </div>
+              <svg className="game-diagram stag-diagram" viewBox="0 0 560 175" role="img">
+                <title>猎鹿博弈玩法示意</title>
+                <desc>两名参与者面对中央目标和各自一侧目标做出选择。</desc>
+                <ellipse className="scene-aura" cx="280" cy="75" rx="176" ry="90" />
+                <circle className="forest-moon" cx="280" cy="63" r="46" />
+                <path className="forest-hill hill-back" d="M0 137C92 91 161 102 231 123c67 21 128-31 189-20 56 10 94 29 140 53v19H0z" />
+                <path className="forest-hill hill-front" d="M0 157c88-31 170-22 246-5 80 18 167-20 314-7v30H0z" />
+                <g className="forest-trees">
+                  <path d="M108 120V68m-20 35 20-35 21 35zm330 17V63m-20 37 20-37 21 37zM194 117V78m-14 25 14-25 15 25zm172 15V76m-15 27 15-27 16 27z" />
+                </g>
+                <g className="forest-specks">
+                  <circle cx="226" cy="51" r="2" />
+                  <circle cx="333" cy="46" r="1.7" />
+                  <circle cx="181" cy="64" r="1.4" />
+                  <circle cx="381" cy="69" r="1.5" />
+                </g>
+                <g className="diagram-player diagram-player-left">
+                  <circle cx="57" cy="100" r="14" />
+                  <path d="M36 140c2-19 11-28 21-28s19 9 21 28" />
+                </g>
+                <g className="diagram-player diagram-player-right">
+                  <circle cx="503" cy="100" r="14" />
+                  <path d="M482 140c2-19 11-28 21-28s19 9 21 28" />
+                </g>
+                <path className="diagram-route hunt-route-left" d="M78 98C145 45 207 49 249 75" />
+                <path className="diagram-route hunt-route-right" d="M482 98C415 45 353 49 311 75" />
+                <g className="stag-target">
+                  <path className="antlers" d="M262 72c-21-9-26-24-24-39m24 28c-11-9-11-21-8-31m44 42c21-9 26-24 24-39m-24 28c11-9 11-21 8-31" />
+                  <path d="M257 68c6-9 14-13 23-13s17 4 23 13l-5 39c-5 10-11 15-18 15s-13-5-18-15z" />
+                  <circle cx="271" cy="82" r="2.3" />
+                  <circle cx="289" cy="82" r="2.3" />
+                </g>
+                <g className="rabbit-option rabbit-left">
+                  <path d="M137 121c-6-16-2-25 5-23 5 2 5 10 5 17m3 0c2-16 8-22 13-17 5 5-1 16-6 23" />
+                  <ellipse cx="149" cy="129" rx="15" ry="11" />
+                  <circle cx="155" cy="126" r="1.7" />
+                </g>
+                <g className="rabbit-option rabbit-right">
+                  <path d="M399 121c-6-16-2-25 5-23 5 2 5 10 5 17m3 0c2-16 8-22 13-17 5 5-1 16-6 23" />
+                  <ellipse cx="411" cy="129" rx="15" ry="11" />
+                  <circle cx="417" cy="126" r="1.7" />
+                </g>
+              </svg>
             </div>
             <div className="gamebody">
               <span>{demoMode ? "协调博弈 · 演示机器人" : "协调博弈 · 真人匹配"}</span>

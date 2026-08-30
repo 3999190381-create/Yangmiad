@@ -1,4 +1,5 @@
 from app.models.cms import Announcement, ContentBlock, PageConfig
+from app.models.analytics import BehaviorEvent
 from app.models.game import Experiment, ExperimentScene, GameComprehension, GameRound, GameSession
 from app.models.survey import (
     PersonalityScore,
@@ -13,6 +14,7 @@ from app.models.user import User
 
 __all__ = [
     "User",
+    "BehaviorEvent",
     "SurveyInstrument",
     "SurveyItem",
     "SurveyResponse",

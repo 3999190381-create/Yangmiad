@@ -1574,8 +1574,8 @@ def export_research_data(
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_super_admin),
 ):
-    """导出研究数据。kind: users | survey-answers | survey-quality | runs；format: csv|json。"""
-    allowed = {"users", "survey-answers", "survey-quality", "runs"}
+    """导出研究数据。kind 支持用户、问卷、博弈轮次与行为追踪。"""
+    allowed = {"users", "survey-answers", "survey-quality", "runs", "behavior-events"}
     if kind not in allowed:
         raise HTTPException(status_code=404, detail="未知导出类型")
     return export_dataset(

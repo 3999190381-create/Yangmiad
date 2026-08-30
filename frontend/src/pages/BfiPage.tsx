@@ -9,6 +9,7 @@ import { LabLoader } from "../components/LabLoader";
 import { PersonalityPortrait } from "../components/PersonalityPortrait";
 import { useSiteContent } from "../hooks/useSite";
 import { dimensionsFromScores } from "../lib/personalityMeta";
+import { useBehaviorTracking } from "../hooks/useBehaviorTracking";
 
 const PAGE_SIZE = 11;
 const START_CONFIRMATION = "我已确认个人信息无误，并自愿开始正式问卷";
@@ -53,6 +54,19 @@ export function BfiPage({ onGoGames, onGoProfile }: { onGoGames?: () => void; on
   const blurCount = useRef(0);
   const clickCount = useRef(0);
   const auditEvents = useRef<Array<Record<string, string | number>>>([]);
+
+  useBehaviorTracking({
+    surface: "bfi",
+    participantKey: user?.public_id || "",
+    stage: loading
+      ? "loading"
+      : mine?.status === "submitted"
+        ? "completed"
+        : introDone
+          ? `questions_page_${qpage}`
+          : "introduction",
+    enabled: !demoMode && Boolean(user),
+  });
 
   function recordAuditEvent(type: string, extra: Record<string, string | number> = {}) {
     if (auditEvents.current.length >= 500) return;
