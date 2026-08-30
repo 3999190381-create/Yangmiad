@@ -318,6 +318,78 @@ html,body{background:var(--bg)}
 #auth .auth-visual .copy>p{margin-bottom:0}
 .auth-card{width:100%}
 
+/* Brand wordmark stays legible while the reserved mark remains available for the final asset. */
+@font-face{
+  font-family:"LXGW WenKai";
+  src:url("/fonts/LXGWWenKai-Brand.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+}
+.brand-wordmark{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  white-space:nowrap;
+  line-height:1.02;
+}
+.brand-wordmark-main{
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:1em;
+  font-weight:800;
+  letter-spacing:.02em;
+}
+.brand-wordmark-cn{
+  font-family:"LXGW WenKai","Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:1em;
+  font-weight:400;
+  letter-spacing:.06em;
+}
+.brand-cn-inline{
+  font-family:"LXGW WenKai","Microsoft YaHei","PingFang SC",sans-serif;
+  font-weight:400;
+}
+.brand-wordmark-divider{
+  color:rgba(255,255,255,.62);
+  font-weight:300;
+}
+.auth-visual .auth-brand .brand-wordmark{
+  flex-direction:row;
+  align-items:baseline;
+  gap:7px;
+  font-size:22px;
+  line-height:1;
+}
+.auth-visual .auth-brand > i,
+.sidebar .brand > i{
+  flex:0 0 auto;
+}
+.sidebar .brand{
+  min-width:0;
+  gap:8px;
+  overflow:hidden;
+}
+.sidebar .brand-wordmark{
+  min-width:0;
+  gap:4px;
+  font-size:16px;
+  overflow:hidden;
+}
+.sidebar .brand-wordmark-main{
+  font-size:1em;
+  letter-spacing:.02em;
+}
+.sidebar .brand-wordmark-cn{
+  font-size:1em;
+  letter-spacing:.06em;
+}
+@media(min-width:901px){
+  .sidebar .nav button{
+    font-size:16px;
+  }
+}
+
 /* ???????????+ ???????????? */
 @keyframes auth-reveal-in {
   from { opacity: 0; transform: translateY(18px); }
@@ -2876,21 +2948,27 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
 .content.developers-content{max-width:none;margin:0;padding:0;background:#e5f3fc}
 .developers-content>.page-soft-in{min-height:calc(100vh - 72px)}
 .developers-page{min-height:calc(100vh - 72px);box-sizing:border-box;padding:46px 5vw 70px;background-color:#e5f3fc;background-image:radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1px);background-size:100px 100px}
-.developers-heading{text-align:center;margin-bottom:48px}
+.developers-heading{text-align:center;margin-bottom:42px}
 .developers-heading h1{margin:0;color:#3294d8;font-size:36px;line-height:1.25;font-weight:900}
 .developers-heading i{display:block;width:118px;height:5px;margin:23px auto 0;border-radius:3px;background:#3294d8}
-.developer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 24px;max-width:1260px;margin:0 auto;align-items:start}
-.developer-card{grid-column:var(--developer-column,auto);display:grid;grid-template-columns:38% 62%;height:220px;overflow:hidden;border-radius:14px;background:#f8fbfe;box-shadow:0 10px 22px rgba(64,116,150,.08)}
+.developer-primary-groups{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:24px;width:100%;max-width:1260px;margin:0 auto;align-items:start}
+.developer-group{min-width:0}
+.developer-group-title{margin:0 0 18px;color:#287fbd;font-size:22px;line-height:1.3;font-weight:900;text-align:center}
+.developer-group-title::after{content:"";display:block;width:54px;height:3px;margin:12px auto 0;border-radius:3px;background:#3294d8}
+.developer-group-cards{display:grid;gap:24px;width:100%;min-width:0}
+.developer-group-authors .developer-group-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.developer-group-members{max-width:840px;margin:38px auto 0}
+.developer-group-members .developer-group-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.developer-card{display:grid;grid-template-columns:38% 62%;width:100%;min-width:0;height:220px;overflow:hidden;border-radius:14px;background:#f8fbfe;box-shadow:0 10px 22px rgba(64,116,150,.08)}
 .developer-portrait{min-width:0;background:#c5dfef}
 .developer-portrait img,.developer-portrait-placeholder{display:block;width:100%;height:220px;object-fit:cover}
 .developer-portrait-placeholder{display:grid;place-items:center;color:#fff;font-size:25px;font-weight:800;background:linear-gradient(145deg,#b7d7ea,#d9ebf5)}
 .developer-details{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:24px 18px;overflow:hidden;text-align:center}
-.developer-details h2{position:relative;z-index:1;margin:0 0 18px;color:#283d52;font-size:23px}
-.developer-details p{position:relative;z-index:1;margin:0;color:#237fd0;font-size:14px;font-weight:800}
-.developer-responsibilities{position:relative;z-index:1;margin-top:8px;color:#237fd0;font-size:12px;font-weight:700}
+.developer-details h3{position:relative;z-index:1;margin:0 0 14px;color:#283d52;font-size:23px}
+.developer-details p{position:relative;z-index:1;margin:0;color:#237fd0;font-size:16px;font-weight:800;white-space:nowrap}
 .developer-watermark{position:absolute;right:8px;bottom:16px;transform:rotate(-10deg);color:rgba(70,155,221,.12);font-size:44px;font-weight:900;letter-spacing:.04em;user-select:none}
-@media(max-width:1120px){.developer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.developer-card{grid-column:auto!important}}
-@media(max-width:720px){.developers-page{padding:35px 18px 50px}.developers-heading{margin-bottom:34px}.developers-heading h1{font-size:30px}.developer-grid{grid-template-columns:1fr}.developer-card{grid-template-columns:38% 62%;height:190px}.developer-portrait img,.developer-portrait-placeholder{height:190px}.developer-details h2{font-size:20px}}
+@media(max-width:900px){.developer-primary-groups{grid-template-columns:1fr}.developer-group-advisor{max-width:420px;width:100%;margin:0 auto}.developer-group-members{max-width:840px}}
+@media(max-width:720px){.developers-page{padding:35px 18px 50px;overflow-x:hidden}.developers-heading{margin-bottom:34px}.developers-heading h1{font-size:30px}.developer-group-title{font-size:20px}.developer-group-advisor{max-width:100%}.developer-group-members{margin-top:32px}.developer-group-authors .developer-group-cards,.developer-group-members .developer-group-cards{grid-template-columns:1fr}.developer-card{grid-template-columns:38% 62%;height:190px}.developer-portrait img,.developer-portrait-placeholder{height:190px}.developer-details h3{font-size:20px}.developer-details p{font-size:15px}}
 @media(max-width:720px){
   .scene-detail-head{align-items:stretch;flex-direction:column}
   .scene-detail-head>.primary,.scene-detail-head>.secondary{width:100%}
