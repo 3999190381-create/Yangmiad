@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
+from app.api.analytics import router as analytics_router
 from app.api.auth import router as auth_router
 from app.api.demo import router as demo_router
 from app.api.games import router as games_router
@@ -11,6 +12,7 @@ from app.api.survey import router as survey_router
 from app.core.database import Base, SessionLocal, engine
 from app.models import User  # noqa: F401
 from app.models import admin_extra as _admin_extra_models  # noqa: F401
+from app.models import analytics as _analytics_models  # noqa: F401
 from app.models import cms as _cms_models  # noqa: F401
 from app.models import game as _game_models  # noqa: F401
 from app.models import match as _match_models  # noqa: F401
@@ -85,6 +87,7 @@ def on_startup():
 
 
 app.include_router(auth_router)
+app.include_router(analytics_router)
 app.include_router(survey_router)
 app.include_router(games_router)
 app.include_router(pvp_router)

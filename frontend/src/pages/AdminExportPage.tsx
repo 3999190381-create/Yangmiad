@@ -58,6 +58,18 @@ const CARDS: ExportCard[] = [
       "文件名默认 runs，与分析约定一致",
     ],
   },
+  {
+    kind: "behavior-events",
+    title: "用户行为追踪",
+    layer: "behavior events",
+    defaultName: "behavior_events",
+    summary: "每次脱敏交互一行：参与者、会话、页面阶段、点击、字段交互、滚动深度与停留时间。",
+    details: [
+      "仅采集大五人格与博弈 PK 页面",
+      "不记录问卷答案、输入原文或按钮文字",
+      "事件 ID 去重，包含离线重试与离页保底上报",
+    ],
+  },
 ];
 
 export function AdminExportPage() {
@@ -110,7 +122,7 @@ export function AdminExportPage() {
               ))}
             </ul>
             <button className="primary" type="button" onClick={() => openCard(card)}>
-              导出…
+              {card.kind === "behavior-events" ? "导出 CSV…" : "导出…"}
             </button>
           </article>
         ))}

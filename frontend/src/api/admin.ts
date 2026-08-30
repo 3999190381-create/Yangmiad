@@ -576,7 +576,7 @@ export function getAccountEvents() {
   return api<AccountEvent[]>("/api/v1/admin/account-events");
 }
 
-export type ExportKind = "users" | "survey-answers" | "survey-quality" | "runs";
+export type ExportKind = "users" | "survey-answers" | "survey-quality" | "runs" | "behavior-events";
 export type ExportFormat = "csv" | "json";
 
 export async function downloadAdminExport(

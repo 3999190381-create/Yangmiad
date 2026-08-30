@@ -444,6 +444,30 @@ h6,
   box-shadow: 0 18px 40px rgba(31, 72, 106, 0.11);
 }
 
+/* Keep the lobby choices comparable even when one experiment is still a placeholder. */
+.games {
+  align-items: stretch;
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+}
+
+.gamebody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.gamebody .stats {
+  margin-top: auto;
+}
+
+.gamebody button {
+  margin-top: 0;
+}
+
 .primary,
 .primary:hover {
   color: #fff;
@@ -544,11 +568,16 @@ h6,
 }
 
 .art.prison {
-  background: linear-gradient(160deg, #1a2f4f 0%, #121f36 55%, #0d1a30 100%);
+  background:
+    radial-gradient(circle at 50% 68%, rgba(69, 145, 190, 0.2), transparent 32%),
+    radial-gradient(circle at 12% 15%, rgba(105, 139, 188, 0.15), transparent 30%),
+    linear-gradient(155deg, #142c4a 0%, #0e1e35 58%, #091426 100%);
 }
 
 .art.stag {
-  background: linear-gradient(155deg, #16353f 0%, #102832 52%, #0c1c28 100%);
+  background:
+    radial-gradient(circle at 50% 35%, rgba(95, 202, 177, 0.2), transparent 28%),
+    linear-gradient(155deg, #123640 0%, #0c2832 55%, #071a25 100%);
 }
 
 .art > span {
@@ -783,6 +812,277 @@ h6,
   /* 静止 = 动画 0% */
   transform: scale(0.86);
   opacity: 0.45;
+}
+
+/* 可读的博弈场景示意：人物 → 行动 → 共同结果 */
+.game-diagram {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: var(--tech-body), "Microsoft YaHei", sans-serif;
+}
+
+.scene-aura {
+  fill: rgba(100, 190, 220, 0.08);
+  filter: blur(13px);
+}
+
+.stag-diagram .scene-aura {
+  fill: rgba(100, 218, 180, 0.1);
+}
+
+.scene-grid {
+  fill: none;
+  stroke: rgba(165, 204, 230, 0.1);
+  stroke-width: 1;
+}
+
+.prison-chamber rect {
+  fill: rgba(111, 159, 197, 0.045);
+  stroke: rgba(167, 205, 232, 0.2);
+  stroke-width: 1;
+}
+
+.prison-chamber > path {
+  fill: none;
+  stroke: rgba(190, 219, 239, 0.16);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.game-diagram text {
+  fill: rgba(232, 244, 252, 0.92);
+  font-size: 15px;
+  font-weight: 650;
+  text-anchor: middle;
+  letter-spacing: 0.04em;
+}
+
+.diagram-player circle,
+.diagram-player path {
+  fill: rgba(170, 203, 229, 0.2);
+  stroke: rgba(190, 222, 244, 0.82);
+  stroke-width: 1.5;
+}
+
+.diagram-player text {
+  fill: rgba(221, 238, 250, 0.82);
+  font-size: 13px;
+}
+
+.diagram-choice rect {
+  fill: rgba(63, 133, 176, 0.3);
+  stroke: rgba(129, 205, 231, 0.72);
+  stroke-width: 1;
+}
+
+.diagram-choice rect.risk {
+  fill: rgba(63, 133, 176, 0.3);
+  stroke: rgba(129, 205, 231, 0.72);
+}
+
+.diagram-choice circle,
+.diagram-choice .choice-diamond {
+  fill: rgba(204, 232, 246, 0.76);
+  stroke: rgba(225, 243, 251, 0.82);
+  stroke-width: 1;
+}
+
+.diagram-choice .choice-shell {
+  fill: rgba(83, 147, 188, 0.12);
+  stroke: rgba(153, 210, 235, 0.44);
+  stroke-width: 1.2;
+}
+
+.diagram-route {
+  fill: none;
+  stroke: rgba(132, 207, 232, 0.75);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 5 5;
+}
+
+.diagram-result circle {
+  fill: rgba(29, 67, 104, 0.86);
+  stroke: rgba(154, 211, 237, 0.68);
+  stroke-width: 1.5;
+}
+
+.diagram-result .result-orbit.outer {
+  fill: none;
+  stroke: rgba(141, 207, 235, 0.26);
+  stroke-dasharray: 2 7;
+}
+
+.diagram-result .result-lock {
+  fill: rgba(182, 219, 238, 0.16);
+  stroke: rgba(199, 232, 247, 0.82);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.diagram-result .result-keyhole {
+  fill: rgba(215, 239, 250, 0.9);
+  stroke: none;
+}
+
+.diagram-result .result-mark {
+  fill: #c7ebfa;
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.diagram-result text:last-child {
+  fill: rgba(226, 241, 250, 0.78);
+  font-size: 11px;
+}
+
+.diagram-caption rect {
+  fill: rgba(8, 25, 46, 0.58);
+  stroke: rgba(139, 194, 222, 0.34);
+}
+
+.diagram-caption text {
+  fill: rgba(211, 232, 245, 0.84);
+  font-size: 12px;
+}
+
+.stag-diagram .diagram-route {
+  stroke: rgba(112, 218, 187, 0.82);
+  stroke-width: 2.4;
+  stroke-dasharray: 7 5;
+}
+
+.forest-moon {
+  fill: rgba(108, 201, 176, 0.07);
+  stroke: rgba(160, 225, 204, 0.12);
+  stroke-width: 1;
+}
+
+.forest-hill {
+  stroke: none;
+}
+
+.forest-hill.hill-back {
+  fill: rgba(32, 83, 83, 0.35);
+}
+
+.forest-hill.hill-front {
+  fill: rgba(14, 54, 61, 0.72);
+}
+
+.forest-trees path {
+  fill: rgba(79, 137, 122, 0.2);
+  stroke: rgba(125, 187, 165, 0.24);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.forest-specks circle {
+  fill: rgba(191, 239, 215, 0.72);
+  filter: drop-shadow(0 0 5px rgba(115, 225, 185, 0.55));
+}
+
+.stag-target > path:not(.antlers) {
+  fill: rgba(78, 151, 132, 0.42);
+  stroke: rgba(157, 229, 205, 0.82);
+  stroke-width: 1.5;
+}
+
+.stag-target .antlers {
+  fill: none;
+  stroke: rgba(184, 230, 208, 0.78);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.stag-target circle {
+  fill: #d5f4e9;
+}
+
+.stag-target text {
+  fill: #d8f4ea;
+  font-size: 13px;
+}
+
+.stag-target text.reward {
+  fill: rgba(166, 221, 204, 0.78);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.rabbit-option path,
+.rabbit-option ellipse {
+  fill: rgba(76, 120, 131, 0.28);
+  stroke: rgba(158, 205, 207, 0.68);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.rabbit-option circle {
+  fill: rgba(216, 241, 235, 0.9);
+}
+
+.rabbit-option text {
+  fill: rgba(192, 221, 221, 0.76);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.game:hover .game-diagram .diagram-route {
+  animation: diagram-route-flow 1.4s linear infinite;
+}
+
+.game:hover .diagram-result,
+.game:hover .stag-target {
+  animation: diagram-target-focus 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.game:hover .diagram-choice .choice-shell {
+  stroke: rgba(173, 224, 244, 0.72);
+}
+
+.game:hover .forest-specks circle:nth-child(odd) {
+  animation: forest-speck 2.4s ease-in-out infinite;
+}
+
+@keyframes diagram-route-flow {
+  to { stroke-dashoffset: -20; }
+}
+
+@keyframes diagram-target-focus {
+  50% { opacity: 0.78; transform: scale(1.035); }
+}
+
+@keyframes forest-speck {
+  50% { opacity: 0.3; transform: translateY(-2px); }
+}
+
+@media (max-width: 560px) {
+  .game-diagram text {
+    font-size: 14px;
+  }
+}
+
+.game.locked {
+  opacity: 1;
+  filter: none;
+}
+
+.game.locked .gamebody {
+  opacity: 0.68;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-diagram * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .game:hover .stag-mark {
