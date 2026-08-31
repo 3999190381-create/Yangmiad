@@ -3,68 +3,38 @@ imagePath: pic/
 
 # 页面标题保留在 React 页面中；以下文案和人员信息都可以直接修改。
 institution: 天津财经大学数字经济与管理学院
-footer: 衷心感谢每一位为惠Python添砖加瓦的小伙伴们！
+footer: 
 
 sections:
   - id: primary
     title: 项目作者与指导
     people:
-      - kind: author
-        name: 惠祺
-        contact: ""
-        position: 项目作者 / 全栈开发
-        image: author-huiqi.png
       - kind: advisor
         name: 张程
         contact: ""
-        position: 项目指导教师
-        image: advisor-zhangcheng.png
-
+        position: 指导教师
+        image: 
+      - kind: author
+        name: 陈涵杨
+        contact: "3999190381@qq.com"
+        position: 项目总策划
+        image: chy.jpg
+      - kind: author
+        name: 周泽铭
+        contact: "zzming2019@hotmail.com"
+        position: 全栈开发
+        image: zzm.png
   - id: members
     title: 团队成员
     people:
       - kind: member
-        name: 信连鹏
+        name: 徐格
         contact: ""
-        className: 数据管理2301
-        image: member-xinlianpeng.png
+        className: 数据管理2402
+        image: 
       - kind: member
-        name: 李学均
+        name: 苏梓晴
         contact: ""
-        className: 数字经济2302
-        image: member-lixuejun.png
-      - kind: member
-        name: 李逸喧
-        contact: ""
-        className: 数据管理2301
-        image: member-liyixuan.png
-      - kind: member
-        name: 张文婕
-        contact: ""
-        className: 数据管理2301
-        image: member-zhangwenjie.png
-      - kind: member
-        name: 文程
-        contact: ""
-        className: 数据管理2302
-        image: member-wencheng.png
-      - kind: member
-        name: 艾子祺
-        contact: ""
-        className: 数字经济2302
-        image: member-aiziqi.png
-      - kind: member
-        name: 王雨晗
-        contact: ""
-        className: 数字经济2302
-        image: member-wangyuhan.png
-      - kind: member
-        name: 郑琳芸
-        contact: ""
-        className: 数据管理2301
-        image: member-zhenglinyun.png
-      - kind: member
-        name: 张国鸿
-        contact: ""
-        className: 数据管理2301
-        image: member-zhangguohong.png
+        className: 数字经济2402
+        image: 
+      
