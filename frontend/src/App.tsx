@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ApiError } from "./api/client";
 import * as authApi from "./api/auth";
 import { AppShell, type View } from "./components/AppShell";
@@ -46,6 +46,44 @@ const superOnlyViews = new Set<View>([
   "audit",
 ]);
 
+const pathByView: Record<View, string> = {
+  bfi: "/bfi",
+  games: "/games",
+  rank: "/rank",
+  notices: "/notices",
+  profile: "/profile",
+  ops: "/ops",
+  users: "/users",
+  experiments: "/experiments",
+  export: "/export",
+  accounts: "/invites",
+  invites: "/invites",
+  sub_admins: "/sub-admins",
+  audit: "/audit",
+  pages: "/experiments",
+  content: "/content",
+  developers: "/developers",
+};
+
+const viewByPath: Record<string, View> = {
+  "/bfi": "bfi",
+  "/games": "games",
+  "/rank": "rank",
+  "/notices": "notices",
+  "/profile": "profile",
+  "/ops": "ops",
+  "/users": "users",
+  "/experiments": "experiments",
+  "/pages": "pages",
+  "/export": "export",
+  "/accounts": "accounts",
+  "/invites": "invites",
+  "/sub-admins": "sub_admins",
+  "/audit": "audit",
+  "/content": "content",
+  "/developers": "developers",
+};
+
 function homeViewFor(role: string | undefined): View {
   return isStaff(role) ? "ops" : "bfi";
 }
@@ -57,37 +95,104 @@ function normalizeView(view: View): View {
   return view;
 }
 
+function viewFromPath(): View | undefined {
+  if (typeof window === "undefined") return undefined;
+  const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  return viewByPath[pathname];
+}
+
+function routePathForView(view: View): string {
+  return pathByView[normalizeView(view)];
+}
+
+function replacePath(path: string) {
+  if (typeof window === "undefined" || window.location.pathname === path) return;
+  window.history.replaceState({ path }, "", path);
+}
+
+function safeViewFor(view: View, role: string | undefined, demoMode: boolean): View {
+  const staff = isStaff(role);
+  const superAdmin = isSuperAdmin(role);
+  const showParticipantUi = !staff || demoMode;
+  let safeView = normalizeView(view);
+  if (showParticipantUi) {
+    if (staffViews.has(safeView)) safeView = "bfi";
+  } else if (!staff) {
+    safeView = "bfi";
+  } else if (superOnlyViews.has(safeView) && !superAdmin) {
+    safeView = "ops";
+  }
+  return safeView;
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const { demoMode, enterDemo, exitDemo, resetDemo } = useDemo();
   const { isSudoUser, viewAs, setViewAs, effectiveRole } = useSudoView();
   const { toast } = useToast();
-  const [view, setView] = useState<View>("bfi");
+  const [view, setView] = useState<View>(() => viewFromPath() ?? "bfi");
   const [demoEpoch, setDemoEpoch] = useState(0);
   const [sudoResetBusy, setSudoResetBusy] = useState(false);
+
+  const navigate = useCallback((nextView: View) => {
+    const canonicalView = normalizeView(nextView);
+    setView(canonicalView);
+    if (typeof window === "undefined") return;
+    const nextPath = routePathForView(canonicalView);
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ view: canonicalView }, "", nextPath);
+    }
+  }, []);
 
   usePresenceHeartbeat();
 
   useLayoutEffect(() => {
+    if (loading) return;
     if (!user) {
       exitDemo();
       setView("bfi");
+      replacePath("/");
       return;
     }
     exitDemo();
-    setView(homeViewFor(isSudoUser ? viewAs : user.role));
-  }, [user, exitDemo, isSudoUser, viewAs]);
+    const requestedView = viewFromPath();
+    const nextView = requestedView
+      ? safeViewFor(requestedView, effectiveRole, demoMode)
+      : homeViewFor(isSudoUser ? viewAs : user.role);
+    setView(nextView);
+    replacePath(routePathForView(nextView));
+  }, [loading, user, exitDemo, isSudoUser, viewAs, effectiveRole, demoMode]);
+
+  useEffect(() => {
+    function onPopState() {
+      if (loading) return;
+      if (!user) {
+        setView("bfi");
+        replacePath("/");
+        return;
+      }
+      const requestedView = viewFromPath();
+      const nextView = requestedView
+        ? safeViewFor(requestedView, effectiveRole, demoMode)
+        : homeViewFor(isSudoUser ? viewAs : user.role);
+      setView(nextView);
+      replacePath(routePathForView(nextView));
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [loading, user, effectiveRole, demoMode, isSudoUser, viewAs]);
 
   async function toggleDemo() {
     if (!isStaff(effectiveRole) && !isSudoUser) return;
     if (demoMode) {
       exitDemo();
-      setView(homeViewFor(effectiveRole));
+      navigate(homeViewFor(effectiveRole));
       return;
     }
     try {
       await enterDemo();
-      setView("bfi");
+      navigate("bfi");
       toast("已进入预览参与端：可完整走流程，不产生正式实验数据");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "进入预览失败");
@@ -103,7 +208,7 @@ export default function App() {
       await resetDemo();
       setDemoEpoch((n) => n + 1);
       toast("演示数据已重置");
-      setView("bfi");
+      navigate("bfi");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "重置失败");
     }
@@ -112,7 +217,7 @@ export default function App() {
   function onSudoViewChange(next: typeof viewAs) {
     setViewAs(next);
     exitDemo();
-    setView(homeViewFor(next));
+    navigate(homeViewFor(next));
     toast(
       next === "super_admin"
         ? "已切换到总管界面"
@@ -132,7 +237,7 @@ export default function App() {
     try {
       await authApi.sudoResetProgress();
       setDemoEpoch((n) => n + 1);
-      setView(homeViewFor(viewAs));
+      navigate(homeViewFor(viewAs));
       toast("已重置：问卷与对局进度已清空");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "重置失败");
@@ -153,21 +258,13 @@ export default function App() {
 
   const staff = isStaff(effectiveRole);
   const superAdmin = isSuperAdmin(effectiveRole);
-  const showParticipantUi = !staff || demoMode;
 
-  let safeView = normalizeView(view);
-  if (showParticipantUi) {
-    if (staffViews.has(safeView)) safeView = "bfi";
-  } else if (!staff) {
-    safeView = "bfi";
-  } else if (superOnlyViews.has(safeView) && !superAdmin) {
-    safeView = "ops";
-  }
+  const safeView = safeViewFor(view, effectiveRole, demoMode);
 
   let content = null;
   switch (safeView) {
     case "bfi":
-      content = <BfiPage onGoGames={() => setView("games")} onGoProfile={() => setView("profile")} />;
+      content = <BfiPage onGoGames={() => navigate("games")} onGoProfile={() => navigate("profile")} />;
       break;
     case "games":
       content = <GamesPage />;
@@ -189,9 +286,9 @@ export default function App() {
       content =
         staff && !demoMode ? (
           superAdmin ? (
-            <AdminOpsPage onNavigate={setView} />
+            <AdminOpsPage onNavigate={navigate} />
           ) : (
-            <AdminTeamPage onNavigate={setView} />
+            <AdminTeamPage onNavigate={navigate} />
           )
         ) : (
           <BfiPage />
@@ -208,7 +305,7 @@ export default function App() {
             onViewParticipant={async () => {
               try {
                 await enterDemo();
-                setView("games");
+                navigate("games");
                 toast("已保存并进入预览参与端");
               } catch (e) {
                 toast(e instanceof ApiError ? e.message : "进入预览失败");
@@ -246,7 +343,7 @@ export default function App() {
   return (
     <AppShell
       view={safeView}
-      onNavigate={setView}
+      onNavigate={navigate}
       demoMode={demoMode}
       onToggleDemo={staff || isSudoUser ? toggleDemo : undefined}
       onResetDemo={demoMode ? onResetDemo : undefined}
