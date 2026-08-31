@@ -154,14 +154,13 @@ export default function App() {
       replacePath("/");
       return;
     }
-    exitDemo();
     const requestedView = viewFromPath();
     const nextView = requestedView
       ? safeViewFor(requestedView, effectiveRole, demoMode)
       : homeViewFor(isSudoUser ? viewAs : user.role);
     setView(nextView);
     replacePath(routePathForView(nextView));
-  }, [loading, user, exitDemo, isSudoUser, viewAs, effectiveRole, demoMode]);
+  }, [loading, user, isSudoUser, viewAs, effectiveRole, demoMode]);
 
   useEffect(() => {
     function onPopState() {
