@@ -1,0 +1,40 @@
+# 头像目录相对于 frontend/public。把图片放进 frontend/public/pic/，这里只填写文件名。
+imagePath: pic/
+
+# 页面标题保留在 React 页面中；以下文案和人员信息都可以直接修改。
+institution: 天津财经大学数字经济与管理学院
+footer: 
+
+sections:
+  - id: primary
+    title: 项目作者与指导
+    people:
+      - kind: advisor
+        name: 张程
+        contact: ""
+        position: 指导教师
+        image: 
+      - kind: author
+        name: 陈涵杨
+        contact: "3999190381@qq.com"
+        position: 项目总策划
+        image: chy.jpg
+      - kind: author
+        name: 周泽铭
+        contact: "zzming2019@hotmail.com"
+        position: 全栈开发
+        image: zzm.png
+  - id: members
+    title: 团队成员
+    people:
+      - kind: member
+        name: 徐格
+        contact: ""
+        className: 数据管理2402
+        image: 
+      - kind: member
+        name: 苏梓晴
+        contact: ""
+        className: 数字经济2402
+        image: 
+      
