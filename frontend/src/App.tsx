@@ -23,6 +23,7 @@ import { DevelopersPage } from "./pages/DevelopersPage";
 import { GamesPage } from "./pages/GamesPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RankPage } from "./pages/RankPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 const staffViews = new Set<View>([
   "ops",
@@ -52,6 +53,7 @@ const pathByView: Record<View, string> = {
   rank: "/rank",
   notices: "/notices",
   profile: "/profile",
+  settings: "/settings",
   ops: "/ops",
   users: "/users",
   experiments: "/experiments",
@@ -71,6 +73,7 @@ const viewByPath: Record<string, View> = {
   "/rank": "rank",
   "/notices": "notices",
   "/profile": "profile",
+  "/settings": "settings",
   "/ops": "ops",
   "/users": "users",
   "/experiments": "experiments",
@@ -85,7 +88,9 @@ const viewByPath: Record<string, View> = {
 };
 
 function homeViewFor(role: string | undefined): View {
-  return isStaff(role) ? "ops" : "bfi";
+  // 参与者登录后的第一站是个人资料：研究所需资料必须先完成，
+  // 完成提交后 ProfilePage 会将用户带入问卷流程。
+  return isStaff(role) ? "ops" : "profile";
 }
 
 function normalizeView(view: View): View {
@@ -276,7 +281,12 @@ export default function App() {
       content = <BfiPage />;
       break;
     case "profile":
-      content = <ProfilePage />;
+      content = staff && !demoMode
+        ? <SettingsPage />
+        : <ProfilePage onSubmitted={() => navigate("bfi")} />;
+      break;
+    case "settings":
+      content = <SettingsPage />;
       break;
     case "developers":
       content = <DevelopersPage />;

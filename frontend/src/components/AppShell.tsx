@@ -14,7 +14,6 @@ import {
   MonitorPlay,
   Orbit,
   Trophy,
-  User,
   UserCog,
   Users,
 } from "lucide-react";
@@ -33,6 +32,7 @@ type View =
   | "rank"
   | "notices"
   | "profile"
+  | "settings"
   | "ops"
   | "users"
   | "experiments"
@@ -49,12 +49,13 @@ type NavItem = { id: View; icon: LucideIcon; label: string };
 type NavGroup = { label: string; items: NavItem[] };
 
 const userNavBase: NavItem[] = [
+  { id: "profile", icon: UserCog, label: "个人资料（先完成）" },
   { id: "bfi", icon: FileText, label: "BFI-44 问卷" },
   { id: "games", icon: FlaskConical, label: "博弈 PK" },
   { id: "rank", icon: Trophy, label: "排行榜" },
   { id: "developers", icon: Orbit, label: "开发者星球" },
-  { id: "profile", icon: User, label: "我的账号" },
-];
+  { id: "settings", icon: UserCog, label: "设置" },
+]; 
 
 const superAdminNavGroups: NavGroup[] = [
   {
@@ -85,7 +86,7 @@ const superAdminNavGroups: NavGroup[] = [
     items: [
       { id: "developers", icon: Orbit, label: "开发者星球" },
       { id: "audit", icon: ClipboardList, label: "操作记录" },
-      { id: "profile", icon: User, label: "我的账号" },
+      { id: "settings", icon: UserCog, label: "设置" },
     ],
   },
 ];
@@ -103,7 +104,7 @@ const subAdminNavGroups: NavGroup[] = [
     label: "账号",
     items: [
       { id: "developers", icon: Orbit, label: "开发者星球" },
-      { id: "profile", icon: User, label: "我的账号" },
+      { id: "settings", icon: UserCog, label: "设置" },
     ],
   },
 ];
@@ -113,7 +114,8 @@ const fallbackTitles: Record<View, [string, string]> = {
   games: ["博弈 PK", "选择一个实验"],
   rank: ["排行榜", "查看实验排名"],
   notices: ["公告栏", "查看最新消息"],
-  profile: ["我的账号", "管理账号信息"],
+  profile: ["个人资料", "完善研究所需资料"],
+  settings: ["设置", "个人账号管理"],
   ops: ["运营总览", "全局运营状态与告警"],
   users: ["参与者", "查找和管理具体人员"],
   experiments: ["场景管理", "配置实验场景与参与端展示"],
@@ -204,7 +206,7 @@ export function AppShell({
 
   const staffGroups = superAdmin ? superAdminNavGroups : subAdmin ? subAdminNavGroups : [];
   const participantItems = userNavBase.filter((item) => {
-    if (item.id === "profile" || item.id === "developers") return true;
+    if (item.id === "settings" || item.id === "developers") return true;
     const cfg = byKey[item.id];
     if (!pages.length) return true;
     return cfg?.status === "published";
@@ -369,26 +371,28 @@ export function AppShell({
           </button>
         ) : null}
         <div className="profile">
-          <div className="avatar" id="avatar">
-            {(user?.nickname || "?").slice(0, 1)}
-          </div>
-          <div className="profile-meta">
-            <div className="profile-name-row">
-              <b id="profile-name">{user?.nickname}</b>
-              <span className="profile-version" title="平台版本">
-                {appVersion || "加载中…"}
+          <button className="profile-settings-entry" type="button" onClick={() => onNavigate("settings")} title="打开个人设置" aria-label="打开个人设置">
+            <span className="avatar" id="avatar">
+              {(user?.nickname || "?").slice(0, 1)}
+            </span>
+            <span className="profile-meta">
+              <span className="profile-name-row">
+                <b id="profile-name">{user?.nickname}</b>
+                <span className="profile-version" title="平台版本">
+                  {appVersion || "加载中…"}
+                </span>
               </span>
-            </div>
-            <small id="profile-id">
-              {user?.public_id || "编号加载中…"}
-            </small>
-          </div>
-          <button onClick={logout} title="切换账号" aria-label="切换账号">
+              <small id="profile-id">
+                {user?.public_id || "编号加载中…"}
+              </small>
+            </span>
+          </button>
+          <button className="profile-logout" onClick={logout} title="切换账号" aria-label="切换账号">
             <LogOut size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
       </aside>
-      <main className="main" id="main-content">
+      <main className="main" id="main-content" tabIndex={-1}>
         <header className={`topbar${titleHandoff ? " topbar--handoff" : ""}`}>
           <div className="topbar-text">
             <div className="crumb">

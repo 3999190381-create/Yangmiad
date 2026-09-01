@@ -182,6 +182,20 @@ export function AdminOpsPage({ onNavigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
+  // 移动端没有侧栏常驻提醒，首次发现新的运营告警时用弹窗提示管理员。
+  useEffect(() => {
+    if (!ready || !data?.events?.length || typeof window === "undefined") return;
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      const key = "yangmind:last-admin-alert";
+      const latest = data.events[0];
+      const marker = `${latest.title}:${latest.first_seen_at}`;
+      if (window.sessionStorage.getItem(key) !== marker) {
+        window.sessionStorage.setItem(key, marker);
+        window.alert(`管理员待处理提醒\n\n${latest.title}\n${latest.detail}`);
+      }
+    }
+  }, [data, ready]);
+
   useEffect(() => {
     let cancelled = false;
     let running = false;

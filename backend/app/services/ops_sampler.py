@@ -179,12 +179,19 @@ def evaluate_alerts(db: Session, scope_ids: set[int] | None = None) -> list[dict
         )
     stuck = int(stuck_query.scalar() or 0)
     if stuck:
+        waiting_users = (
+            db.query(User.nickname, User.public_id)
+            .join(PvpMatch, PvpMatch.user_a_id == User.id)
+            .filter(PvpMatch.status == "waiting", PvpMatch.created_at <= now - timedelta(minutes=WAIT_ALERT_MINUTES))
+            .limit(5).all()
+        )
+        names = "、".join((n or pid) for n, pid in waiting_users)
         alerts.append(
             {
                 "key": "wait_stuck",
                 "severity": "critical" if stuck >= 3 else "warning",
                 "title": f"{stuck} 名参与者等待匹配超过 {WAIT_ALERT_MINUTES} 分钟",
-                "detail": "可能无人可匹配，或某必做场景未开放导致排队堆积。",
+                "detail": f"涉及参与者：{names or '暂无明细'}。可能无人可匹配，或某必做场景未开放导致排队堆积。",
                 "action_label": "去看参与者",
                 "action_view": "users",
             }
@@ -228,12 +235,19 @@ def evaluate_alerts(db: Session, scope_ids: set[int] | None = None) -> list[dict
         )
     pending = int(q_review.scalar() or 0)
     if pending:
+        review_users = (
+            db.query(User.nickname, User.public_id)
+            .join(SurveyQualityTelemetry, SurveyQualityTelemetry.user_id == User.id)
+            .filter(SurveyQualityTelemetry.admin_review_status == "pending", User.role == ROLE_PARTICIPANT, User.is_debug.is_(False))
+            .limit(5).all()
+        )
+        names = "、".join((n or pid) for n, pid in review_users)
         alerts.append(
             {
                 "key": "review_pending",
                 "severity": "warning",
                 "title": f"{pending} 份问卷等待人工复核",
-                "detail": "质量标记需人工确认，避免影响后续分析口径。",
+                "detail": f"涉及参与者：{names or '暂无明细'}。质量标记需人工确认，避免影响后续分析口径。",
                 "action_label": "去复核问卷",
                 "action_view": "users",
             }
